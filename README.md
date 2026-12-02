@@ -105,4 +105,4 @@ Para recibir notificaciones del sistema, activa el permiso desde esa sección. A
 
 ### Juegos locales
 
-El botón **JUEGO** ofrece **TETRIS** y **SPACE INVADERS**. Space Invaders se dibuja en Canvas y usa código local; sus controles de teclado y táctiles funcionan sin cuenta, publicidad ni peticiones de red. El Service Worker incluye sus archivos para abrirlo sin conexión después de que la nueva versión de Agenda se haya instalado y almacenado en caché.
+El botón **JUEGO** ofrece **TETRIS**, **SPACE INVADERS** y **PONG**. Los tres juegos se dibujan con Canvas y código local, sin cuenta, publicidad ni peticiones de red. Pong permite jugar contra la computadora, seleccionar dificultad, usar W/S o flechas en PC y botones táctiles en teléfonos; la partida termina al llegar a 10 puntos. El Service Worker incluye sus archivos para abrirlos sin conexión después de que la nueva versión de Agenda se haya instalado y almacenado en caché.

@@ -1,0 +1,19 @@
+.pong-view{padding:18px}
+.pong-shell{display:grid;justify-items:center;gap:12px;max-width:960px;margin:0 auto}
+.pong-scoreboard{display:flex;align-items:center;justify-content:center;gap:20px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.1em}
+.pong-scoreboard>div:not(.pong-score-divider){display:grid;justify-items:center;gap:2px;min-width:78px;padding:7px 12px;border:1px solid var(--line);border-radius:9px;background:var(--paper)}
+.pong-scoreboard b{color:var(--blue-dark);font-size:24px;line-height:1;font-variant-numeric:tabular-nums}
+.pong-score-divider{font-size:18px;color:var(--muted)}
+.pong-canvas{display:block;width:min(100%,900px);height:auto;aspect-ratio:16/9;border:1px solid #29445a;border-radius:12px;background:#07111d;box-shadow:0 12px 30px #10243a24}
+.pong-settings{display:flex;align-items:end;justify-content:center;flex-wrap:wrap;gap:12px;width:100%}
+.pong-settings>label{display:grid;gap:5px;color:var(--muted);font-size:11px;font-weight:700}
+.pong-settings select{min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:inherit}
+.pong-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.pong-actions button{min-width:110px;min-height:42px}
+.pong-actions button:disabled{opacity:.5;cursor:default}
+.pong-touch-controls{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:min(100%,480px);touch-action:none}
+.pong-touch-controls>span{grid-column:1/-1;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.09em;text-align:center}
+.pong-touch-controls button{min-height:58px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--blue-dark);font:inherit;font-size:14px;font-weight:800;touch-action:none;user-select:none;-webkit-user-select:none}
+.pong-touch-controls button:active,.pong-touch-controls button.active{background:var(--blue-soft);border-color:var(--blue)}
+@media(max-width:680px){.pong-view{padding:12px 9px 22px}.pong-shell{gap:10px}.pong-heading{margin-bottom:10px}.pong-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:6px}.pong-actions button{min-width:0;padding:7px 4px;font-size:10px}.pong-settings{justify-content:stretch}.pong-settings>label{width:100%}.pong-settings select{width:100%}.pong-touch-controls{display:grid}.pong-touch-controls button{min-height:62px}.pong-key-hint{display:none}}
+@media(max-height:520px) and (orientation:landscape){.pong-view{padding:10px}.pong-shell{gap:7px}.pong-canvas{width:min(78vw,850px);max-height:55vh}.pong-scoreboard>div:not(.pong-score-divider){padding:4px 9px}.pong-touch-controls{grid-template-columns:repeat(2,minmax(0,140px))}}
