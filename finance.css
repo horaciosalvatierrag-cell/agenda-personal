@@ -128,3 +128,5 @@
 .debt-payment-row>b,.debt-payment-total>b{color:#35434d;font-size:10px;white-space:nowrap}
 .debt-payment-total{display:flex;justify-content:space-between;gap:8px;padding:8px 31px 8px 0;border-top:1px solid var(--line);color:#35434d;font-size:10px}
 @media(max-width:680px){.debt-payment-heading,.debt-payment-row{grid-template-columns:minmax(58px,.75fr) minmax(0,1fr) auto 22px;gap:5px}.debt-payment-total{padding-right:27px}}
+
+.finance-debt-state-paid{color:#DC2626!important}.finance-debt-state-active{color:#16A34A!important}
