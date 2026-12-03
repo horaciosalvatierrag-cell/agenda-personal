@@ -1,0 +1,13 @@
+name = "agenda-r2-gateway"
+main = "worker.js"
+compatibility_date = "2026-12-03"
+workers_dev = true
+
+[vars]
+APP_ORIGIN = "https://horaciosalvatierrag-cell.github.io"
+SUPABASE_URL = "https://aobtyzktskljchyzancr.supabase.co"
+SUPABASE_PUBLISHABLE_KEY = "sb_publishable_sJJ1l41PdLdzSlmIb7ILRQ_ZjTYgghu"
+
+[[r2_buckets]]
+binding = "AGENDA_FILES"
+bucket_name = "agenda-personal-private"
