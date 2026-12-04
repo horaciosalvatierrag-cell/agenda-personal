@@ -37,12 +37,31 @@ async function authenticate(request, env) {
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+
+    // A small public health document makes the Worker URL usable when opened
+    // directly, while photo endpoints remain origin-restricted and authenticated.
+    if ((url.pathname === '/' || url.pathname === '/health') && ['GET', 'HEAD'].includes(request.method)) {
+      const health = JSON.stringify({
+        service: 'agenda-r2-gateway',
+        status: 'ok',
+        photosApi: '/v1/photos/{sha256}/{original|thumbnail}',
+        authentication: 'required'
+      });
+      const headers = new Headers({
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store'
+      });
+      const healthCors = corsHeaders(request.headers.get('origin') || '', env);
+      if (healthCors) for (const [name, value] of Object.entries(healthCors)) headers.set(name, value);
+      return new Response(request.method === 'HEAD' ? null : health, { status: 200, headers });
+    }
+
     const origin = request.headers.get('origin') || '';
     const cors = corsHeaders(origin, env);
     if (!cors) return new Response('Origin not allowed', { status: 403 });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
-    const url = new URL(request.url);
     const match = url.pathname.match(/^\/v1\/photos\/([a-f0-9]{64})\/(original|thumbnail)$/i);
     if (!match || !['GET', 'PUT'].includes(request.method)) return responseJson({ error: 'Not found' }, 404, cors);
 
