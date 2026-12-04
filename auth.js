@@ -1,10 +1,8 @@
 (() => {
   'use strict';
   const $ = selector => document.querySelector(selector);
-  const SUPABASE_URL = 'https://aobtyzktskljchyzancr.supabase.co';
-  // Publishable key: safe for browser use; row-level security protects user data.
-  const SUPABASE_KEY = 'sb_publishable_sJJ1l41PdLdzSlmIb7ILRQ_ZjTYgghu';
   const WORKER_URL = 'https://agenda-r2-gateway.horaciosalvatierrag.workers.dev';
+  const SUPABASE_API = `${WORKER_URL}/v1/supabase`;
   const SESSION_KEY = 'agenda-supabase-session-v1';
   let session = null, ready = false;
 
@@ -32,8 +30,8 @@
   }
   async function request(path, options = {}, { authenticated = false, retry = true } = {}) {
     if (authenticated) await accessToken();
-    const headers = { apikey: SUPABASE_KEY, ...(options.body ? { 'content-type': 'application/json' } : {}), ...(authenticated ? { authorization: `Bearer ${session.access_token}` } : {}), ...options.headers };
-    const response = await fetch(`${SUPABASE_URL}${path}`, { ...options, headers, cache: 'no-store' });
+    const headers = { ...(options.body ? { 'content-type': 'application/json' } : {}), ...(authenticated ? { authorization: `Bearer ${session.access_token}` } : {}), ...options.headers };
+    const response = await fetch(`${SUPABASE_API}${path}`, { ...options, headers, cache: 'no-store' });
     const data = await response.json().catch(() => ({}));
     if (response.status === 401 && authenticated && retry && session?.refresh_token) {
       await refreshSession();
@@ -93,20 +91,34 @@
     }
     return response;
   }
+  async function workerHead(path) {
+    const token = await accessToken();
+    const response = await fetch(`${WORKER_URL}${path}`, { method: 'HEAD', headers: { authorization: `Bearer ${token}` }, cache: 'no-store' });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`El gateway de Agenda respondió ${response.status}.`);
+    return response;
+  }
   async function run(button, message, action) {
     button.disabled = true; say(message);
     try { await action(); }
-    catch (error) { say(error.message || 'No se pudo completar la operación.'); }
+    catch (error) { const message = error.message || 'No se pudo completar la operación.'; say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronización detenida · ${message}`; }
     finally { button.disabled = false; }
   }
   $('#authRegisterBtn').onclick = event => run(event.currentTarget, 'Creando cuenta de Supabase…', signUp);
   $('#authLoginBtn').onclick = event => run(event.currentTarget, 'Iniciando sesión…', signIn);
   $('#authSyncBtn').onclick = event => run(event.currentTarget, 'Sincronización manual…', async () => {
     await window.AgendaSync?.reconcile?.();
+    const modules = await window.AgendaModulesSync?.reconcile?.(message => { say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronizando · ${message}`; }) || { synced: 0, errors: [] };
     if (window.AgendaPhotoLibrary?.syncCloud) {
-      const result = await window.AgendaPhotoLibrary.syncCloud(progress => say(`Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`));
-      say(`Sincronización manual terminada · Calendario/Diario e Imágenes · ${result.uploaded} enviadas · ${result.downloaded} recuperadas · ${result.failures} errores.`);
-    } else say('Sincronización manual terminada.');
+      const result = await window.AgendaPhotoLibrary.syncCloud(progress => { const message = `Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`; say(message); const status = $('#dbStatus'); if (status) status.textContent = message; });
+      const summary = `Sincronización terminada · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${modules.errors.length + result.failures} errores.`;
+      say(summary); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      if (modules.errors.length) console.warn('Módulos con errores de sincronización:', modules.errors);
+    } else {
+      const summary = `Sincronización terminada · ${modules.synced} módulos actualizados · ${modules.errors.length} errores.`;
+      say(summary); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      if (modules.errors.length) console.warn('Módulos con errores de sincronización:', modules.errors);
+    }
   });
   $('#authLogoutBtn').onclick = event => run(event.currentTarget, 'Cerrando sesión…', async () => {
     if (session?.access_token) await request('/auth/v1/logout', { method: 'POST' }, { authenticated: true });
@@ -115,12 +127,12 @@
   window.AgendaAuth = {
     refresh: async () => { await loadSession(); return session; },
     api: (path, options = {}) => request(path, options, { authenticated: true }),
-    workerFetch,
+    workerFetch, workerHead,
     get account() { return session?.user?.id ? { userId: session.user.id, email: session.user.email } : null; }
   };
   (async () => {
     try {
-      const health = await fetch(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_KEY }, cache: 'no-store' });
+      const health = await fetch(`${SUPABASE_API}/auth/v1/health`, { cache: 'no-store' });
       if (!health.ok) throw new Error('No se pudo contactar Supabase.');
       ready = true;
       await loadSession();

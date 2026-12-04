@@ -74,7 +74,7 @@
   async function uploadCurrentSnapshot(userId,expectedVersion=0){
     if(!window.AgendaAuth?.account||window.AgendaAuth.account.userId!==userId)return;
     const bytes=db.export();
-    if(bytes.byteLength>8*1024*1024)throw new Error('La base de calendario y diario supera el límite seguro de 8 MB para esta sincronización. Usa el respaldo local completo.');
+    if(bytes.byteLength>5*1024*1024)throw new Error('La base de Calendario y Diario supera el límite seguro de 5 MB para esta sincronización. Usa el respaldo local completo.');
     const result=await window.AgendaAuth.api('/rest/v1/rpc/agenda_apply_sync_record',{method:'POST',body:JSON.stringify({p_module:'calendar',p_record_id:'sqlite-v1',p_payload:{snapshot:binaryBase64(bytes)},p_expected_version:expectedVersion,p_deleted:false,p_device_id:localStorage.getItem('agenda-device-id')||'browser'})});
     const outcome=Array.isArray(result)?result[0]:result;
     if(!outcome?.applied)throw new Error('La copia remota cambió en otro dispositivo. No se sobrescribieron esos cambios; vuelve a sincronizar para revisarlos.');

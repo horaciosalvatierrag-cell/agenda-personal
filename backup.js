@@ -542,6 +542,7 @@
       }
     } finally { database.close(); }
   }
+  window.AgendaBackupSync={exportVoiceDiary,restoreVoiceDiary};
   async function applyRestore() {
     if (!pendingRestore) return;
     const data = pendingRestore, mode = document.querySelector('[name="backupMode"]:checked')?.value || 'replace';

@@ -7,6 +7,7 @@ workers_dev = true
 APP_ORIGIN = "https://horaciosalvatierrag-cell.github.io"
 SUPABASE_URL = "https://aobtyzktskljchyzancr.supabase.co"
 SUPABASE_PUBLISHABLE_KEY = "sb_publishable_sJJ1l41PdLdzSlmIb7ILRQ_ZjTYgghu"
+DEV_ORIGINS = "http://localhost:8010,http://127.0.0.1:8010"
 
 [[r2_buckets]]
 binding = "AGENDA_FILES"
