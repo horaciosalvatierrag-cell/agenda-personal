@@ -402,7 +402,93 @@
     return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
+  async function hashBlob(blob) {
+    const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  async function syncCloud(onProgress = () => {}) {
+    if (!window.AgendaAuth?.account || !window.AgendaAuth.workerFetch) throw new Error('Inicia sesión para conectar la galería con el almacenamiento privado.');
+    const account = window.AgendaAuth.account;
+    const pageSize = 500;
+    const remote = new Map();
+    for (let offset = 0; ; offset += pageSize) {
+      const query = new URLSearchParams({ select: 'record_id,version,payload,deleted_at', module: 'eq.photos', order: 'record_id.asc', limit: String(pageSize), offset: String(offset) });
+      const rows = await window.AgendaAuth.api(`/rest/v1/agenda_sync_records?${query}`);
+      for (const row of rows) remote.set(row.record_id, row);
+      if (rows.length < pageSize) break;
+    }
+    const localCount = await count(), localIds = new Set();
+    let uploaded = 0, downloaded = 0, skipped = 0, failures = 0;
+    const total = localCount + [...remote.values()].filter(row => !row.deleted_at).length;
+    const pages = Math.ceil(localCount / PAGE_SIZE);
+    for (let page = 1; page <= pages; page++) {
+      const { rows } = await getPage(page, PAGE_SIZE, false);
+      for (const photo of rows) {
+        localIds.add(photo.id);
+        try {
+          const original = await getBlob('originals', photo.id), thumbnail = await getBlob('thumbnails', photo.id);
+          if (!original || !thumbnail) { skipped++; continue; }
+          const originalHash = await hashBlob(original), thumbnailHash = await hashBlob(thumbnail);
+          if (originalHash !== photo.id.toLowerCase()) throw new Error(`La huella del original no coincide (${photo.name}).`);
+          const payload = { id: photo.id, name: photo.name, mime: original.type || photo.mime || 'image/jpeg', size: original.size, lastModified: Number(photo.lastModified) || 0, width: Number(photo.width) || 0, height: Number(photo.height) || 0, favorite: photo.favorite === true, originalSha256: originalHash, thumbnailSha256: thumbnailHash, thumbnailMime: thumbnail.type || photo.thumbnailMime || 'image/webp' };
+          const previous = remote.get(photo.id);
+          if (previous?.deleted_at) { failures++; onProgress({ uploaded, downloaded, skipped, failures, total }); continue; }
+          const same = previous && !previous.deleted_at && previous.payload?.originalSha256 === originalHash && previous.payload?.thumbnailSha256 === thumbnailHash;
+          if (same && JSON.stringify(previous.payload) === JSON.stringify(payload)) { skipped++; onProgress({ uploaded, downloaded, skipped, failures, total }); continue; }
+          if (!same) {
+            for (const [variant, blob, sha] of [['original', original, originalHash], ['thumbnail', thumbnail, thumbnailHash]]) {
+              await window.AgendaAuth.workerFetch(`/v1/photos/${photo.id}/${variant}`, { method: 'PUT', headers: { 'content-type': blob.type || payload.mime, 'x-content-sha256': sha }, body: blob });
+              const metadata = { user_id: account.userId, photo_id: photo.id, variant, sha256: sha, byte_size: blob.size, mime_type: blob.type || payload.mime };
+              await window.AgendaAuth.api('/rest/v1/agenda_photo_objects?on_conflict=user_id%2Cphoto_id%2Cvariant', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify([metadata]) });
+            }
+          }
+          const result = await window.AgendaAuth.api('/rest/v1/rpc/agenda_apply_sync_record', { method: 'POST', body: JSON.stringify({ p_module: 'photos', p_record_id: photo.id, p_payload: payload, p_expected_version: Number(previous?.version) || 0, p_deleted: false, p_device_id: localStorage.getItem('agenda-device-id') || 'browser' }) });
+          const outcome = Array.isArray(result) ? result[0] : result;
+          if (!outcome?.applied) throw new Error(`La ficha remota de ${photo.name} cambió en otro dispositivo; vuelve a sincronizar.`);
+          remote.set(photo.id, { record_id: photo.id, version: outcome.current_version, payload, deleted_at: null });
+          uploaded++;
+        } catch (error) { failures++; console.warn('No se pudo sincronizar una fotografía:', photo.id, error); }
+        onProgress({ uploaded, downloaded, skipped, failures, total });
+      }
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    for (const tombstone of await getTombstones()) {
+      try {
+        const previous = remote.get(tombstone.id);
+        if (previous?.deleted_at) continue;
+        const result = await window.AgendaAuth.api('/rest/v1/rpc/agenda_apply_sync_record', { method: 'POST', body: JSON.stringify({ p_module: 'photos', p_record_id: tombstone.id, p_payload: { id: tombstone.id, deletedAt: tombstone.deletedAt }, p_expected_version: Number(previous?.version) || 0, p_deleted: true, p_device_id: localStorage.getItem('agenda-device-id') || 'browser' }) });
+        const outcome = Array.isArray(result) ? result[0] : result;
+        if (!outcome?.applied) throw new Error('La eliminación remota cambió en otro dispositivo.');
+        remote.set(tombstone.id, { record_id: tombstone.id, version: outcome.current_version, payload: { id: tombstone.id, deletedAt: tombstone.deletedAt }, deleted_at: new Date().toISOString() });
+      } catch (error) { failures++; console.warn('No se pudo sincronizar la eliminación de una fotografía:', tombstone.id, error); }
+    }
+    const toDownload = [...remote.values()].filter(row => !row.deleted_at && row.payload?.id && !localIds.has(row.record_id));
+    for (const item of toDownload) {
+      try {
+        if (await get(item.record_id)) { skipped++; continue; }
+        const meta = item.payload;
+        const [originalResponse, thumbnailResponse] = await Promise.all([
+          window.AgendaAuth.workerFetch(`/v1/photos/${item.record_id}/original`),
+          window.AgendaAuth.workerFetch(`/v1/photos/${item.record_id}/thumbnail`)
+        ]);
+        const [original, thumbnail] = await Promise.all([originalResponse.blob(), thumbnailResponse.blob()]);
+        if (await hashBlob(original) !== meta.originalSha256 || await hashBlob(thumbnail) !== meta.thumbnailSha256) throw new Error(`La verificación SHA-256 falló para ${meta.name}.`);
+        const staged = await stagePhoto({ id: item.record_id, name: meta.name, mime: meta.mime || original.type, size: original.size, lastModified: meta.lastModified, width: meta.width, height: meta.height, original });
+        if (staged.staged) {
+          await completePending(item.record_id, thumbnail);
+          if (meta.favorite) await setFavorite(item.record_id, true);
+          if (!await verify(item.record_id)) throw new Error(`No se verificó el almacenamiento local de ${meta.name}.`);
+          downloaded++;
+        } else skipped++;
+      } catch (error) { failures++; console.warn('No se pudo recuperar una fotografía:', item.record_id, error); }
+      onProgress({ uploaded, downloaded, skipped, failures, total });
+      if ((downloaded + failures) % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+    }
+    return { uploaded, downloaded, skipped, failures, total };
+  }
+
   async function backupExport(){const database=await open(),names=['photos','originals','thumbnails','pending','tombstones','meta'],tx=database.transaction(names,'readonly'),result={};await Promise.all(names.map(name=>new Promise((resolve,reject)=>{const store=tx.objectStore(name),req=store.getAll();req.onsuccess=()=>{if(name==='meta'){const keys=store.getAllKeys();keys.onsuccess=()=>{result[name]=(req.result||[]).map((value,index)=>({key:keys.result[index],value}));resolve();};keys.onerror=()=>reject(keys.error);}else{result[name]=req.result||[];resolve();}};req.onerror=()=>reject(req.error);})));return result;}
   async function backupRestore(data,mode){const database=await open(),names=['photos','originals','thumbnails','pending','tombstones','meta'];for(const name of names)if(!Array.isArray(data?.[name]))throw new Error(`Falta el almacén de fotografías ${name}.`);for(const row of data.photos)if(!row||typeof row.id!=='string')throw new Error('El catálogo de fotografías contiene un identificador inválido.');for(const storeName of ['originals','thumbnails'])for(const row of data[storeName])if(!row||typeof row.id!=='string'||!(row.blob instanceof Blob)||row.blob.size<1)throw new Error(`Hay un archivo inválido en ${storeName}.`);if(mode==='replace')await new Promise((resolve,reject)=>{const tx=database.transaction(names,'readwrite');for(const name of names)tx.objectStore(name).clear();tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('No se pudo preparar el catálogo local.'));});for(const name of names){const rows=data[name];for(let offset=0;offset<rows.length;offset+=500){const batch=rows.slice(offset,offset+500);await new Promise((resolve,reject)=>{const tx=database.transaction(name,'readwrite'),store=tx.objectStore(name);for(const row of batch){const key=name==='meta'?row.key:row.id,value=name==='meta'?row.value:row;if(name==='meta'&&key===undefined)throw new Error('Hay metadatos de Imágenes sin clave.');if(mode==='replace'){if(name==='meta')store.put(value,key);else store.put(value);}else{const request=store.get(key);request.onsuccess=()=>{if(request.result===undefined){if(name==='meta')store.put(value,key);else store.put(value);}};}}tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error(`No se pudo restaurar el lote de ${name}.`));});}}return {photos:data.photos.length};}
-  window.AgendaPhotoLibrary = { open, count, countFavorites, getPage, searchPage, get, setFavorite, deletePhoto, getTombstones, getOriginal: id => getBlob('originals', id), getThumbnail: id => getBlob('thumbnails', id), stagePhoto, getPending, getFirstPending, completePending, addPhoto, verify, diagnostics, requestPersistence, makeThumbnail, fingerprint, pageSize: PAGE_SIZE, backupExport, backupRestore };
+  window.AgendaPhotoLibrary = { open, count, countFavorites, getPage, searchPage, get, setFavorite, deletePhoto, getTombstones, getOriginal: id => getBlob('originals', id), getThumbnail: id => getBlob('thumbnails', id), stagePhoto, getPending, getFirstPending, completePending, addPhoto, verify, diagnostics, requestPersistence, makeThumbnail, fingerprint, pageSize: PAGE_SIZE, backupExport, backupRestore, syncCloud };
 })();

@@ -1,104 +1,133 @@
 (() => {
   'use strict';
-  const $ = (selector) => document.querySelector(selector);
-  const controls = ['#authRegisterBtn', '#authLoginBtn', '#authAddPasskeyBtn', '#authSyncBtn', '#authLogoutBtn'];
-  let ready = false;
-  let account = null;
-  const b64decode = (value) => {
-    const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
-    const binary = atob(normalized + '='.repeat((4 - normalized.length % 4) % 4));
-    return Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  };
-  const b64encode = (buffer) => {
-    const bytes = new Uint8Array(buffer);
-    let binary = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
-  };
-  async function api(url, options = {}) {
-    const response = await fetch(url, { credentials: 'same-origin', cache: 'no-store', ...options, headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...options.headers } });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.error || `Error del servidor (${response.status})`);
-    return result;
-  }
+  const $ = selector => document.querySelector(selector);
+  const SUPABASE_URL = 'https://aobtyzktskljchyzancr.supabase.co';
+  // Publishable key: safe for browser use; row-level security protects user data.
+  const SUPABASE_KEY = 'sb_publishable_sJJ1l41PdLdzSlmIb7ILRQ_ZjTYgghu';
+  const WORKER_URL = 'https://agenda-r2-gateway.horaciosalvatierrag.workers.dev';
+  const SESSION_KEY = 'agenda-supabase-session-v1';
+  let session = null, ready = false;
+
   function say(message) { $('#authStatus').textContent = message; }
-  function visible(selector, yes) { $(selector).classList.toggle('hidden', !yes); }
+  function visible(selector, value) { $(selector)?.classList.toggle('hidden', !value); }
   function render() {
-    visible('#authRegisterBtn', ready && !account);
-    visible('#authLoginBtn', ready && !account);
-    visible('#authAddPasskeyBtn', ready && Boolean(account));
-    visible('#authSyncBtn', ready && Boolean(account));
-    visible('#authLogoutBtn', ready && Boolean(account));
-    if (account) {
-      say(`Sesión protegida · ${account.passkeyCount} passkey${account.passkeyCount === 1 ? '' : 's'}`);
-      $('#storageMessage').textContent = 'La sincronización usa HTTPS y se controla con passkey. Puedes añadir passkeys en otros dispositivos.';
+    const signedIn = Boolean(session?.access_token);
+    visible('#authEmailWrap', ready && !signedIn);
+    visible('#authPasswordWrap', ready && !signedIn);
+    visible('#authRegisterBtn', ready && !signedIn);
+    visible('#authLoginBtn', ready && !signedIn);
+    visible('#authSyncBtn', ready && signedIn);
+    visible('#authLogoutBtn', ready && signedIn);
+    if (signedIn) {
+      say(`Conectada a Supabase · ${session.user?.email || 'cuenta activa'}`);
+      $('#storageMessage').textContent = 'Tus datos siguen guardándose en este dispositivo. La sincronización solo inicia cuando pulsas “Sincronizar ahora”.';
     }
-    window.dispatchEvent(new CustomEvent('agenda-auth-state', { detail: { account } }));
+    window.dispatchEvent(new CustomEvent('agenda-auth-state', { detail: { account: signedIn ? { userId: session.user.id, email: session.user.email } : null } }));
   }
-  async function readSession() {
-    const result = await api('/api/me');
-    account = result.authenticated ? result : null;
+  function saveSession(value) {
+    session = value?.access_token && value?.user?.id ? value : null;
+    if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else localStorage.removeItem(SESSION_KEY);
     render();
-    return account;
   }
-  async function ensureService() {
+  async function request(path, options = {}, { authenticated = false, retry = true } = {}) {
+    if (authenticated) await accessToken();
+    const headers = { apikey: SUPABASE_KEY, ...(options.body ? { 'content-type': 'application/json' } : {}), ...(authenticated ? { authorization: `Bearer ${session.access_token}` } : {}), ...options.headers };
+    const response = await fetch(`${SUPABASE_URL}${path}`, { ...options, headers, cache: 'no-store' });
+    const data = await response.json().catch(() => ({}));
+    if (response.status === 401 && authenticated && retry && session?.refresh_token) {
+      await refreshSession();
+      return request(path, options, { authenticated, retry: false });
+    }
+    if (!response.ok) throw new Error(data.msg || data.message || data.error_description || data.error || data.hint || `Supabase respondió ${response.status}.`);
+    return data;
+  }
+  async function refreshSession() {
+    if (!session?.refresh_token) throw new Error('La sesión expiró. Inicia sesión de nuevo.');
+    const refreshed = await request('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: session.refresh_token }) });
+    saveSession(refreshed);
+    return session.access_token;
+  }
+  async function accessToken() {
+    if (!session?.access_token) throw new Error('Inicia sesión antes de sincronizar.');
+    if (Number(session.expires_at || 0) * 1000 < Date.now() + 30000) await refreshSession();
+    return session.access_token;
+  }
+  async function loadSession() {
     try {
-      const config = await api('/api/config');
-      if (!config.configured) throw new Error('El servidor de acceso aún se está configurando.');
-      ready = true;
-      await readSession();
+      const stored = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      if (!stored?.access_token || !stored?.user?.id) return;
+      session = stored;
+      await accessToken();
+      const user = await request('/auth/v1/user', {}, { authenticated: true });
+      saveSession({ ...session, user });
     } catch (error) {
-      ready = false;
-      account = null;
-      say(location.hostname.endsWith('github.io') ? 'Para passkeys y sincronización, abre la app alojada en Railway.' : 'El servicio de sincronización no está disponible. Tus datos locales siguen funcionando.');
-      render();
+      saveSession(null);
+      say(error.message || 'Inicia sesión para conectar tus dispositivos.');
     }
   }
-  async function registerPasskey() {
-    if (!window.PublicKeyCredential || !navigator.credentials?.create) throw new Error('Este navegador no admite passkeys. Actualízalo o prueba otro navegador.');
-    const options = await api('/api/auth/register/options', { method: 'POST', body: '{}' });
-    options.challenge = b64decode(options.challenge);
-    options.user.id = b64decode(options.user.id);
-    for (const entry of options.excludeCredentials || []) entry.id = b64decode(entry.id);
-    const credential = await navigator.credentials.create({ publicKey: options });
-    if (!credential) throw new Error('No se creó la passkey.');
-    const result = await api('/api/auth/register/verify', { method: 'POST', body: JSON.stringify({ credential: {
-      id: credential.id, rawId: b64encode(credential.rawId), type: credential.type,
-      response: { clientDataJSON: b64encode(credential.response.clientDataJSON), attestationObject: b64encode(credential.response.attestationObject), transports: credential.response.getTransports?.() || [] },
-      clientExtensionResults: credential.getClientExtensionResults(),
-    } }) });
-    if (!result.verified) throw new Error('No se pudo verificar la passkey.');
-    await readSession();
-    await window.AgendaSync?.reconcile?.();
+  function credentials() {
+    const email = $('#authEmail').value.trim(), password = $('#authPassword').value;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Escribe un correo electrónico válido.');
+    if (password.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
+    return { email, password };
   }
-  async function loginPasskey() {
-    if (!window.PublicKeyCredential || !navigator.credentials?.get) throw new Error('Este navegador no admite passkeys. Actualízalo o prueba otro navegador.');
-    const options = await api('/api/auth/login/options', { method: 'POST', body: '{}' });
-    options.challenge = b64decode(options.challenge);
-    for (const entry of options.allowCredentials || []) entry.id = b64decode(entry.id);
-    const credential = await navigator.credentials.get({ publicKey: options });
-    if (!credential) throw new Error('No se inició sesión.');
-    const result = await api('/api/auth/login/verify', { method: 'POST', body: JSON.stringify({ credential: {
-      id: credential.id, rawId: b64encode(credential.rawId), type: credential.type,
-      response: { authenticatorData: b64encode(credential.response.authenticatorData), clientDataJSON: b64encode(credential.response.clientDataJSON), signature: b64encode(credential.response.signature), userHandle: credential.response.userHandle ? b64encode(credential.response.userHandle) : null },
-      clientExtensionResults: credential.getClientExtensionResults(),
-    } }) });
-    if (!result.verified) throw new Error('No se pudo verificar la passkey.');
-    await readSession();
-    await window.AgendaSync?.reconcile?.();
+  async function signUp() {
+    const result = await request('/auth/v1/signup', { method: 'POST', body: JSON.stringify(credentials()) });
+    if (result.access_token) { saveSession(result); say('Cuenta creada y sesión iniciada.'); }
+    else say('Cuenta creada. Revisa tu correo para confirmar la dirección y después inicia sesión.');
   }
-  async function run(button, action, message) {
-    button.disabled = true;
-    say(message);
+  async function signIn() {
+    const result = await request('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify(credentials()) });
+    if (!result.access_token || !result.user?.id) throw new Error('Supabase no devolvió una sesión válida.');
+    saveSession(result);
+    $('#authPassword').value = '';
+    say(`Sesión iniciada · ${session.user.email}`);
+  }
+  async function workerFetch(path, options = {}) {
+    const token = await accessToken();
+    const response = await fetch(`${WORKER_URL}${path}`, { ...options, headers: { ...(options.body ? { 'content-type': options.body.type || 'application/octet-stream' } : {}), authorization: `Bearer ${token}`, ...options.headers }, cache: 'no-store' });
+    if (!response.ok) {
+      const result = await response.json().catch(() => ({}));
+      throw new Error(result.error || `El gateway de fotografías respondió ${response.status}.`);
+    }
+    return response;
+  }
+  async function run(button, message, action) {
+    button.disabled = true; say(message);
     try { await action(); }
     catch (error) { say(error.message || 'No se pudo completar la operación.'); }
     finally { button.disabled = false; }
   }
-  $('#authRegisterBtn').onclick = (event) => run(event.currentTarget, registerPasskey, 'Sigue las instrucciones para crear una passkey…');
-  $('#authLoginBtn').onclick = (event) => run(event.currentTarget, loginPasskey, 'Confirma tu passkey en el dispositivo…');
-  $('#authAddPasskeyBtn').onclick = (event) => run(event.currentTarget, registerPasskey, 'Sigue las instrucciones para registrar este dispositivo…');
-  $('#authSyncBtn').onclick = (event) => run(event.currentTarget, async () => { await window.AgendaSync?.reconcile?.(); }, 'Sincronizando…');
-  $('#authLogoutBtn').onclick = (event) => run(event.currentTarget, async () => { await api('/api/auth/logout', { method: 'POST', body: '{}' }); account = null; render(); say('Sesión cerrada en este dispositivo.'); }, 'Cerrando sesión…');
-  window.AgendaAuth = { refresh: ensureService, sync: () => account ? window.AgendaSync?.reconcile?.() : Promise.resolve(), api, get account() { return account; } };
-  ensureService();
+  $('#authRegisterBtn').onclick = event => run(event.currentTarget, 'Creando cuenta de Supabase…', signUp);
+  $('#authLoginBtn').onclick = event => run(event.currentTarget, 'Iniciando sesión…', signIn);
+  $('#authSyncBtn').onclick = event => run(event.currentTarget, 'Sincronización manual…', async () => {
+    await window.AgendaSync?.reconcile?.();
+    if (window.AgendaPhotoLibrary?.syncCloud) {
+      const result = await window.AgendaPhotoLibrary.syncCloud(progress => say(`Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`));
+      say(`Sincronización manual terminada · Calendario/Diario e Imágenes · ${result.uploaded} enviadas · ${result.downloaded} recuperadas · ${result.failures} errores.`);
+    } else say('Sincronización manual terminada.');
+  });
+  $('#authLogoutBtn').onclick = event => run(event.currentTarget, 'Cerrando sesión…', async () => {
+    if (session?.access_token) await request('/auth/v1/logout', { method: 'POST' }, { authenticated: true });
+    saveSession(null); say('Sesión cerrada. Los datos locales permanecen en este dispositivo.');
+  });
+  window.AgendaAuth = {
+    refresh: async () => { await loadSession(); return session; },
+    api: (path, options = {}) => request(path, options, { authenticated: true }),
+    workerFetch,
+    get account() { return session?.user?.id ? { userId: session.user.id, email: session.user.email } : null; }
+  };
+  (async () => {
+    try {
+      const health = await fetch(`${SUPABASE_URL}/auth/v1/health`, { headers: { apikey: SUPABASE_KEY }, cache: 'no-store' });
+      if (!health.ok) throw new Error('No se pudo contactar Supabase.');
+      ready = true;
+      await loadSession();
+      if (!session) say('Supabase disponible. Inicia sesión o crea una cuenta para sincronizar manualmente.');
+      render();
+    } catch (error) {
+      ready = false; say(`${error.message || 'Servicio no disponible'} · los datos locales siguen funcionando.`); render();
+    }
+  })();
 })();

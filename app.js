@@ -4,7 +4,7 @@
   const DB_KEY = 'agenda-sqlite-v1';
   const STORAGE = 'AgendaPersonalSQLite';
   let db, SQL, current = new Date(), selected = iso(new Date()), view = 'month', gameType = 'tetris', saveTimer, diaryTimer;
-  let syncInProgress = false, syncQueue = Promise.resolve(), localMutationVersion = 0;
+  let syncInProgress = false, localMutationVersion = 0;
   let fmt,monthFmt,longDay;
   function setDateFormatters(){const locale=window.AgendaI18n?.locale||'es-MX';fmt=new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',year:'numeric'});monthFmt=new Intl.DateTimeFormat(locale,{month:'long',year:'numeric'});longDay=new Intl.DateTimeFormat(locale,{weekday:'long',day:'numeric',month:'long'});}
   setDateFormatters();
@@ -17,7 +17,7 @@
     clearTimeout(saveTimer);
     saveTimer=setTimeout(async()=>{
       let settled=false;
-      const report=ok=>{if(settled)return;settled=true;if(ok){$('#dbStatus').textContent='Base SQLite guardada en este dispositivo';if(onSaved)onSaved(true);if(!skipSync){localMutationVersion++;if(window.AgendaAuth?.account){const userId=window.AgendaAuth.account.userId;localStorage.setItem(`agenda-sync-dirty:${userId}`,'1');syncQueue=syncQueue.then(()=>uploadCurrentSnapshot(userId)).catch(error=>{console.warn('Agenda sync deferred:',error);});}}}else{$('#dbStatus').textContent='No se pudo guardar el respaldo local';if(onSaved)onSaved(false);}};
+      const report=ok=>{if(settled)return;settled=true;if(ok){$('#dbStatus').textContent='Base SQLite guardada en este dispositivo';if(onSaved)onSaved(true);if(!skipSync){localMutationVersion++;localStorage.setItem('agenda-sync-local-dirty','1');if(window.AgendaAuth?.account)localStorage.setItem(`agenda-sync-dirty:${window.AgendaAuth.account.userId}`,'1');}}else{$('#dbStatus').textContent='No se pudo guardar el respaldo local';if(onSaved)onSaved(false);}};
       try{await saveDb(db.export());report(true);}catch(e){report(false);console.error(e);}
     },100);
   }
@@ -40,8 +40,7 @@
     $('#todayLabel').textContent=new Intl.DateTimeFormat(window.AgendaI18n?.locale||'es-MX',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
     const completedOnLoad=completePastActivities(true);lastAutoCompletionDate=iso(new Date());render();if(completedOnLoad)persist();setInterval(checkReminders,30000);checkReminders();setInterval(runAutomaticCompletion,30000);runAutomaticCompletion();
     window.AgendaSync={reconcile:reconcileCloud,pull:applyCloudSnapshot};
-    window.addEventListener('agenda-auth-state',event=>{if(event.detail?.account)reconcileCloud();});
-    window.AgendaAuth?.sync();
+    window.addEventListener('agenda-auth-state',()=>{});
     if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
   }
   function migrateActivitySchema(database){
@@ -51,7 +50,6 @@
     if(!names.has('repeat_until'))database.run("ALTER TABLE activities ADD COLUMN repeat_until TEXT NOT NULL DEFAULT ''");
     database.run('CREATE TABLE IF NOT EXISTS activity_exceptions(activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,occurrence_date TEXT NOT NULL,PRIMARY KEY(activity_id,occurrence_date)); CREATE INDEX IF NOT EXISTS idx_activity_exceptions_date ON activity_exceptions(occurrence_date);');
   }
-  const revisionKey=userId=>`agenda-sync-revision:${userId}`;
   const dirtyKey=userId=>`agenda-sync-dirty:${userId}`;
   const binaryBase64=bytes=>{let value='';for(let i=0;i<bytes.length;i+=0x8000)value+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(value);};
   function localHasData(){return (rows('SELECT COUNT(*) AS count FROM activities')[0]?.count||0)>0||(rows('SELECT COUNT(*) AS count FROM daily_notes')[0]?.count||0)>0;}
@@ -60,49 +58,59 @@
     if(typeof base64!=='string'||base64.length>Math.ceil(8*1024*1024*4/3))throw new Error('La copia en la nube excede el límite de 8 MB.');
     const raw=atob(base64),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
     if(new TextDecoder().decode(bytes.subarray(0,16))!=='SQLite format 3\u0000')throw new Error('La copia en la nube no es un archivo SQLite válido.');
-    const localDiaryNotes=rows('SELECT date,content,important,updated_at FROM daily_notes');
     const fresh=new SQL.Database(bytes);
     const unsafe=rowsFrom(fresh,"SELECT name FROM sqlite_master WHERE type IN ('trigger','view') OR (type='table' AND sql LIKE 'CREATE VIRTUAL TABLE%') LIMIT 1");
     const columns=rowsFrom(fresh,'PRAGMA table_info(activities)')||[];
     if(unsafe?.length||!columns.some(c=>c[1]==='id')||!columns.some(c=>c[1]==='title')||!columns.some(c=>c[1]==='date')){fresh.close();throw new Error('La copia en la nube no tiene el esquema esperado.');}
     fresh.run("PRAGMA foreign_keys=ON; CREATE TABLE IF NOT EXISTS completions(activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,occurrence_date TEXT NOT NULL,completed INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(activity_id,occurrence_date)); CREATE TABLE IF NOT EXISTS activity_exceptions(activity_id INTEGER NOT NULL REFERENCES activities(id) ON DELETE CASCADE,occurrence_date TEXT NOT NULL,PRIMARY KEY(activity_id,occurrence_date)); CREATE TABLE IF NOT EXISTS daily_notes(date TEXT PRIMARY KEY,content TEXT NOT NULL DEFAULT '',important INTEGER NOT NULL DEFAULT 0,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP); CREATE INDEX IF NOT EXISTS idx_activities_date ON activities(date);");
     migrateActivitySchema(fresh);
-    for(const note of localDiaryNotes){const st=fresh.prepare('INSERT OR IGNORE INTO daily_notes(date,content,important,updated_at) VALUES(?,?,?,?)');st.run([note.date,note.content,note.important,note.updated_at]);st.free();}
     db.close();db=fresh;persist(null,{skipSync:true});render();
   }
-  function exportSyncSnapshot(){const copy=new SQL.Database(db.export());try{copy.run('DELETE FROM daily_notes');return copy.export();}finally{copy.close();}}
-  async function uploadCurrentSnapshot(userId,baseRevision=null){
-    if(!window.AgendaAuth?.account||window.AgendaAuth.account.userId!==userId)return;
-    const versionAtStart=localMutationVersion;
-    const revision=baseRevision??Number(localStorage.getItem(revisionKey(userId))||0);
-    const response=await window.AgendaAuth.api('/api/sync',{method:'PUT',body:JSON.stringify({baseRevision:revision,snapshot:binaryBase64(exportSyncSnapshot())})});
-    localStorage.setItem(revisionKey(userId),String(response.revision));if(versionAtStart===localMutationVersion)localStorage.removeItem(dirtyKey(userId));
-    $('#dbStatus').textContent='Agenda sincronizada';
+  async function readCloudSnapshot(){
+    const query='?select=version,payload,deleted_at&module=eq.calendar&record_id=eq.sqlite-v1&limit=1';
+    const rows=await window.AgendaAuth.api(`/rest/v1/agenda_sync_records${query}`);
+    return rows[0]||null;
   }
+  async function uploadCurrentSnapshot(userId,expectedVersion=0){
+    if(!window.AgendaAuth?.account||window.AgendaAuth.account.userId!==userId)return;
+    const bytes=db.export();
+    if(bytes.byteLength>8*1024*1024)throw new Error('La base de calendario y diario supera el límite seguro de 8 MB para esta sincronización. Usa el respaldo local completo.');
+    const result=await window.AgendaAuth.api('/rest/v1/rpc/agenda_apply_sync_record',{method:'POST',body:JSON.stringify({p_module:'calendar',p_record_id:'sqlite-v1',p_payload:{snapshot:binaryBase64(bytes)},p_expected_version:expectedVersion,p_deleted:false,p_device_id:localStorage.getItem('agenda-device-id')||'browser'})});
+    const outcome=Array.isArray(result)?result[0]:result;
+    if(!outcome?.applied)throw new Error('La copia remota cambió en otro dispositivo. No se sobrescribieron esos cambios; vuelve a sincronizar para revisarlos.');
+    localStorage.setItem(`agenda-sync-revision:${userId}`,String(outcome.current_version));
+    if(localMutationVersion===syncStartVersion){localStorage.removeItem(dirtyKey(userId));localStorage.removeItem('agenda-sync-local-dirty');}
+    $('#dbStatus').textContent='Calendario y diario sincronizados manualmente con Supabase';
+  }
+  let syncStartVersion=0;
   async function reconcileCloud(){
-    const user=window.AgendaAuth?.account;if(!user||syncInProgress||!navigator.onLine)return;
+    const user=window.AgendaAuth?.account;if(!user)throw new Error('Inicia sesión para sincronizar.');if(syncInProgress)throw new Error('Ya hay una sincronización en curso.');if(!navigator.onLine)throw new Error('Conéctate a Internet para sincronizar con Supabase.');
     syncInProgress=true;
     try{
-      const cloud=await window.AgendaAuth.api('/api/sync');
-      const saved=localStorage.getItem(revisionKey(user.userId));
-      const known=saved===null?null:Number(saved);
-      const dirty=localStorage.getItem(dirtyKey(user.userId))==='1';
-      if(!cloud.snapshot){await uploadCurrentSnapshot(user.userId,cloud.revision);return;}
+      syncStartVersion=localMutationVersion;
+      const cloud=await readCloudSnapshot();
+      const revisionKey=`agenda-sync-revision:${user.userId}`;
+      const saved=localStorage.getItem(revisionKey),known=saved===null?null:Number(saved);
+      const dirty=localStorage.getItem(dirtyKey(user.userId))==='1'||localStorage.getItem('agenda-sync-local-dirty')==='1';
+      if(dirty)localStorage.setItem(dirtyKey(user.userId),'1');
+      if(!cloud){await uploadCurrentSnapshot(user.userId,0);return;}
+      const snapshot=cloud.payload?.snapshot;
+      if(typeof snapshot!=='string')throw new Error('La copia remota no contiene una base de Agenda válida.');
       if(known===null){
-        if(!localHasData()){await applyCloudSnapshot(cloud.snapshot);localStorage.setItem(revisionKey(user.userId),String(cloud.revision));localStorage.removeItem(dirtyKey(user.userId));}
-        else if(confirm('Ya hay una copia en la nube y datos locales. Aceptar: descargar la copia de la nube y guardar tus datos locales como respaldo. Cancelar: conservar los datos locales y reemplazar la copia en la nube.')){downloadSnapshot(db.export(),'antes-de-recibir-nube');await applyCloudSnapshot(cloud.snapshot);localStorage.setItem(revisionKey(user.userId),String(cloud.revision));localStorage.removeItem(dirtyKey(user.userId));}
-        else{downloadSnapshot(Uint8Array.from(atob(cloud.snapshot),c=>c.charCodeAt(0)),'copia-nube');await uploadCurrentSnapshot(user.userId,cloud.revision);}
+        if(!localHasData()){await applyCloudSnapshot(snapshot);localStorage.setItem(revisionKey,String(cloud.version));localStorage.removeItem(dirtyKey(user.userId));localStorage.removeItem('agenda-sync-local-dirty');}
+        else if(confirm('Ya existe una copia de Calendario y Diario en Supabase. Aceptar: descargarla (se descargará primero una copia de seguridad de estos datos locales). Cancelar: conservar el estado local y enviarla a Supabase.')){downloadSnapshot(db.export(),'antes-de-recibir-supabase');await applyCloudSnapshot(snapshot);localStorage.setItem(revisionKey,String(cloud.version));localStorage.removeItem(dirtyKey(user.userId));localStorage.removeItem('agenda-sync-local-dirty');}
+        else{downloadSnapshot(Uint8Array.from(atob(snapshot),c=>c.charCodeAt(0)),'copia-supabase');await uploadCurrentSnapshot(user.userId,Number(cloud.version));}
         return;
       }
-      if(cloud.revision!==known){
-        if(dirty&&confirm('La copia en la nube cambió desde este dispositivo. Aceptar: recibir la copia de la nube y respaldar la copia local. Cancelar: mantener la copia local, respaldar la copia de la nube y reemplazarla.')){downloadSnapshot(db.export(),'antes-de-recibir-nube');await applyCloudSnapshot(cloud.snapshot);localStorage.setItem(revisionKey(user.userId),String(cloud.revision));localStorage.removeItem(dirtyKey(user.userId));}
-        else if(dirty){downloadSnapshot(Uint8Array.from(atob(cloud.snapshot),c=>c.charCodeAt(0)),'copia-nube');await uploadCurrentSnapshot(user.userId,cloud.revision);}
-        else{await applyCloudSnapshot(cloud.snapshot);localStorage.setItem(revisionKey(user.userId),String(cloud.revision));}
+      if(Number(cloud.version)!==known){
+        if(dirty&&confirm('La copia de Supabase cambió desde la última sincronización. Aceptar: recibirla y guardar una copia de seguridad local. Cancelar: conservar lo local y enviar esa versión a Supabase.')){downloadSnapshot(db.export(),'antes-de-recibir-supabase');await applyCloudSnapshot(snapshot);localStorage.setItem(revisionKey,String(cloud.version));localStorage.removeItem(dirtyKey(user.userId));localStorage.removeItem('agenda-sync-local-dirty');}
+        else if(dirty){downloadSnapshot(Uint8Array.from(atob(snapshot),c=>c.charCodeAt(0)),'copia-supabase');await uploadCurrentSnapshot(user.userId,Number(cloud.version));}
+        else{await applyCloudSnapshot(snapshot);localStorage.setItem(revisionKey,String(cloud.version));localStorage.removeItem('agenda-sync-local-dirty');}
         return;
       }
-      if(dirty)await uploadCurrentSnapshot(user.userId,cloud.revision);
-      else $('#dbStatus').textContent='Agenda sincronizada';
-    }catch(error){$('#dbStatus').textContent='Sincronización pendiente · '+(error.message||'sin conexión');}
+      if(dirty)await uploadCurrentSnapshot(user.userId,Number(cloud.version));
+      else $('#dbStatus').textContent='Calendario y diario conectados; no hay cambios pendientes.';
+    }catch(error){$('#dbStatus').textContent='Sincronización pendiente · '+(error.message||'error de conexión');throw error;}
     finally{syncInProgress=false;}
   }
   function allActivities() { return rows('SELECT * FROM activities ORDER BY date,time,title'); }
