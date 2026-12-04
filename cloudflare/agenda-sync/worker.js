@@ -17,7 +17,10 @@ function corsHeaders(origin, env) {
     .map(value => value.trim()).filter(Boolean);
   if (!allowedOrigins.includes(origin)) return null;
   return {
-    'access-control-allow-origin': env.APP_ORIGIN,
+    // Echo only an origin already present in the explicit allowlist. Returning
+    // APP_ORIGIN unconditionally makes permitted local development origins fail
+    // browser CORS checks even though they pass the allowlist above.
+    'access-control-allow-origin': origin,
     'access-control-allow-methods': 'GET, HEAD, POST, PUT, OPTIONS',
     'access-control-allow-headers': 'authorization, content-type, x-content-sha256, prefer',
     'access-control-max-age': '600',
