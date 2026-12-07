@@ -4,16 +4,20 @@
   const WORKER_URL = 'https://agenda-r2-gateway.horaciosalvatierrag.workers.dev';
   const SUPABASE_API = `${WORKER_URL}/v1/supabase`;
   const SESSION_KEY = 'agenda-supabase-session-v1';
-  let session = null, ready = false;
+  let session = null, ready = false, recoveryPending = false;
 
   function say(message) { $('#authStatus').textContent = message; }
   function visible(selector, value) { $(selector)?.classList.toggle('hidden', !value); }
   function render() {
-    const signedIn = Boolean(session?.access_token);
+    const signedIn = Boolean(session?.access_token && session?.user?.id && !recoveryPending);
     visible('#authEmailWrap', ready && !signedIn);
     visible('#authPasswordWrap', ready && !signedIn);
     visible('#authRegisterBtn', ready && !signedIn);
     visible('#authLoginBtn', ready && !signedIn);
+    visible('#authRecoverBtn', ready && !signedIn && !recoveryPending);
+    visible('#authNewPasswordWrap', ready && recoveryPending);
+    visible('#authSaveNewPasswordBtn', ready && recoveryPending);
+    visible('#authCancelRecoveryBtn', ready && recoveryPending);
     visible('#authSyncBtn', ready && signedIn);
     visible('#authLogoutBtn', ready && signedIn);
     if (signedIn) {
@@ -22,8 +26,13 @@
     }
     window.dispatchEvent(new CustomEvent('agenda-auth-state', { detail: { account: signedIn ? { userId: session.user.id, email: session.user.email } : null } }));
   }
+  function normalizeSession(value) {
+    if (!value?.access_token || !value?.user?.id) return null;
+    const expiresAt = Number(value.expires_at) || Math.floor(Date.now() / 1000) + Number(value.expires_in || 3600);
+    return { ...value, expires_at: expiresAt };
+  }
   function saveSession(value) {
-    session = value?.access_token && value?.user?.id ? value : null;
+    session = normalizeSession(value);
     if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
     else localStorage.removeItem(SESSION_KEY);
     render();
@@ -52,16 +61,17 @@
     return session.access_token;
   }
   async function loadSession() {
+    const stored = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+    if (!stored?.access_token || !stored?.user?.id) return null;
     try {
-      const stored = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-      if (!stored?.access_token || !stored?.user?.id) return;
-      session = stored;
+      session = normalizeSession(stored);
       await accessToken();
       const user = await request('/auth/v1/user', {}, { authenticated: true });
       saveSession({ ...session, user });
+      return session;
     } catch (error) {
       saveSession(null);
-      say(error.message || 'Inicia sesión para conectar tus dispositivos.');
+      return { expired: true, message: error.message || 'La sesión guardada ya no es válida.' };
     }
   }
   function credentials() {
@@ -76,11 +86,74 @@
     else say('Cuenta creada. Revisa tu correo para confirmar la dirección y después inicia sesión.');
   }
   async function signIn() {
-    const result = await request('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify(credentials()) });
-    if (!result.access_token || !result.user?.id) throw new Error('Supabase no devolvió una sesión válida.');
-    saveSession(result);
-    $('#authPassword').value = '';
-    say(`Sesión iniciada · ${session.user.email}`);
+    try {
+      const result = await request('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify(credentials()) });
+      if (!result.access_token || !result.user?.id) throw new Error('Supabase no devolvió una sesión válida.');
+      recoveryPending = false;
+      saveSession(result);
+      $('#authPassword').value = '';
+      say(`Sesión iniciada y guardada en este dispositivo · ${session.user.email}`);
+    } catch (error) {
+      $('#authPassword').value = '';
+      if (/invalid login credentials/i.test(error.message || '')) throw new Error('Correo o contraseña incorrectos. Usa “Recuperar acceso por correo” para restablecer la contraseña.');
+      throw error;
+    }
+  }
+  async function recoverAccess() {
+    const email = $('#authEmail').value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Escribe el correo de tu cuenta.');
+    const redirect = `${location.origin}${location.pathname}`;
+    const query = new URLSearchParams({ redirect_to: redirect });
+    await request(`/auth/v1/recover?${query}`, { method: 'POST', body: JSON.stringify({ email }) });
+    say('Si la cuenta existe, Supabase enviará un enlace para recuperar el acceso. Revisa tu correo.');
+  }
+  async function consumeRecoveryLink() {
+    if (!location.hash) return false;
+    const params = new URLSearchParams(location.hash.slice(1));
+    const type = params.get('type');
+    const accessTokenValue = params.get('access_token');
+    if (params.get('error') || params.get('error_description')) {
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+      say('El enlace de recuperación venció o no es válido. Solicita uno nuevo.');
+      return true;
+    }
+    if (!location.hash.includes('access_token=')) return false;
+    if (type !== 'recovery' || !accessTokenValue || !params.get('refresh_token')) return false;
+    const temporary = {
+      access_token: accessTokenValue,
+      refresh_token: params.get('refresh_token'),
+      expires_in: Number(params.get('expires_in')) || 3600,
+      token_type: params.get('token_type') || 'bearer'
+    };
+    temporary.expires_at = Math.floor(Date.now() / 1000) + temporary.expires_in;
+    history.replaceState(null, '', `${location.pathname}${location.search}`);
+    session = temporary;
+    try {
+      const user = await request('/auth/v1/user', {}, { authenticated: true });
+      session = { ...temporary, user };
+      recoveryPending = true;
+      render();
+      say('Enlace verificado. Escribe una contraseña nueva para completar la recuperación.');
+      return true;
+    } catch {
+      session = null;
+      throw new Error('El enlace de recuperación venció o no pudo verificarse. Solicita uno nuevo.');
+    }
+  }
+  async function saveRecoveredPassword() {
+    const password = $('#authNewPassword').value;
+    if (password.length < 8) throw new Error('La contraseña debe tener al menos 8 caracteres.');
+    const user = await request('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password }) }, { authenticated: true });
+    recoveryPending = false;
+    saveSession({ ...session, user: user?.id ? user : (user?.user || session.user) });
+    $('#authNewPassword').value = '';
+    say('Acceso recuperado. La sesión quedó guardada en este dispositivo.');
+  }
+  function cancelRecovery() {
+    recoveryPending = false;
+    $('#authNewPassword').value = '';
+    saveSession(null);
+    say('Supabase disponible. Inicia sesión o recupera el acceso por correo.');
   }
   async function workerFetch(path, options = {}) {
     const token = await accessToken();
@@ -106,6 +179,9 @@
   }
   $('#authRegisterBtn').onclick = event => run(event.currentTarget, 'Creando cuenta de Supabase…', signUp);
   $('#authLoginBtn').onclick = event => run(event.currentTarget, 'Iniciando sesión…', signIn);
+  $('#authRecoverBtn').onclick = event => run(event.currentTarget, 'Solicitando enlace de recuperación…', recoverAccess);
+  $('#authSaveNewPasswordBtn').onclick = event => run(event.currentTarget, 'Guardando nueva contraseña…', saveRecoveredPassword);
+  $('#authCancelRecoveryBtn').onclick = cancelRecovery;
   $('#authSyncBtn').onclick = event => run(event.currentTarget, 'Sincronización manual…', async () => {
     await window.AgendaSync?.reconcile?.();
     const modules = await window.AgendaModulesSync?.reconcile?.(message => { say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronizando · ${message}`; }) || { synced: 0, errors: [] };
@@ -135,8 +211,9 @@
       const health = await fetch(`${SUPABASE_API}/auth/v1/health`, { cache: 'no-store' });
       if (!health.ok) throw new Error('No se pudo contactar Supabase.');
       ready = true;
-      await loadSession();
-      if (!session) say('Supabase disponible. Inicia sesión o crea una cuenta para sincronizar manualmente.');
+      const restored = await loadSession();
+      const hasRecoveryLink = await consumeRecoveryLink();
+      if (!session && !hasRecoveryLink) say(restored?.expired ? 'La sesión guardada venció. Recupera el acceso por correo o inicia sesión otra vez.' : 'Supabase disponible. Inicia sesión una vez para mantener el acceso automático en este dispositivo.');
       render();
     } catch (error) {
       ready = false; say(`${error.message || 'Servicio no disponible'} · los datos locales siguen funcionando.`); render();
