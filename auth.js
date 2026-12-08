@@ -13,6 +13,7 @@
     visible('#authEmailWrap', ready && !signedIn);
     visible('#authPasswordWrap', ready && !signedIn);
     visible('#authRegisterBtn', ready && !signedIn);
+    visible('#authGithubBtn', ready && !signedIn && !recoveryPending);
     visible('#authLoginBtn', ready && !signedIn);
     visible('#authRecoverBtn', ready && !signedIn && !recoveryPending);
     visible('#authNewPasswordWrap', ready && recoveryPending);
@@ -99,6 +100,11 @@
     if (result.access_token) { saveSession(result); say('Cuenta creada y sesión iniciada.'); }
     else say('Cuenta creada. Revisa tu correo para confirmar la dirección y después inicia sesión.');
   }
+  async function signInWithGitHub() {
+    const redirect = `${location.origin}${location.pathname}`;
+    const query = new URLSearchParams({ provider: 'github', redirect_to: redirect });
+    location.assign(`${SUPABASE_API}/auth/v1/authorize?${query.toString()}`);
+  }
   async function signIn() {
     try {
       const result = await request('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify(credentials()) });
@@ -132,7 +138,23 @@
       return true;
     }
     if (!location.hash.includes('access_token=')) return false;
-    if (type !== 'recovery' || !accessTokenValue || !params.get('refresh_token')) return false;
+    if (!accessTokenValue || !params.get('refresh_token')) return false;
+    if (type !== 'recovery') {
+      const temporary = { access_token: accessTokenValue, refresh_token: params.get('refresh_token'), expires_in: Number(params.get('expires_in')) || 3600, token_type: params.get('token_type') || 'bearer' };
+      temporary.expires_at = Math.floor(Date.now() / 1000) + temporary.expires_in;
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+      session = temporary;
+      try {
+        const user = await request('/auth/v1/user', {}, { authenticated: true });
+        recoveryPending = false;
+        saveSession({ ...temporary, user });
+        say(`Sesión iniciada con GitHub · ${user.email || 'cuenta conectada'}`);
+        return true;
+      } catch {
+        saveSession(null);
+        throw new Error('GitHub autorizó el acceso, pero Supabase no pudo validar la sesión. Intenta de nuevo.');
+      }
+    }
     const temporary = {
       access_token: accessTokenValue,
       refresh_token: params.get('refresh_token'),
@@ -191,6 +213,7 @@
     catch (error) { const message = error.message || 'No se pudo completar la operación.'; say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronización detenida · ${message}`; }
     finally { button.disabled = false; }
   }
+  $('#authGithubBtn').onclick = event => run(event.currentTarget, 'Conectando con GitHub…', signInWithGitHub);
   $('#authRegisterBtn').onclick = event => run(event.currentTarget, 'Creando cuenta de Supabase…', signUp);
   $('#authLoginBtn').onclick = event => run(event.currentTarget, 'Iniciando sesión…', signIn);
   $('#authRecoverBtn').onclick = event => run(event.currentTarget, 'Solicitando enlace de recuperación…', recoverAccess);
