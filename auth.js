@@ -4,7 +4,7 @@
   const WORKER_URL = 'https://agenda-r2-gateway.horaciosalvatierrag.workers.dev';
   const SUPABASE_API = `${WORKER_URL}/v1/supabase`;
   const SESSION_KEY = 'agenda-supabase-session-v1';
-  let session = null, ready = false, recoveryPending = false;
+  let session = null, ready = false, recoveryPending = false, refreshPromise = null;
 
   function say(message) { $('#authStatus').textContent = message; }
   function visible(selector, value) { $(selector)?.classList.toggle('hidden', !value); }
@@ -19,6 +19,7 @@
     visible('#authSaveNewPasswordBtn', ready && recoveryPending);
     visible('#authCancelRecoveryBtn', ready && recoveryPending);
     visible('#authSyncBtn', ready && signedIn);
+    visible('#settingsSyncBtn', ready && signedIn);
     visible('#authLogoutBtn', ready && signedIn);
     if (signedIn) {
       say(`Conectada a Supabase · ${session.user?.email || 'cuenta activa'}`);
@@ -50,10 +51,16 @@
     return data;
   }
   async function refreshSession() {
+    if (refreshPromise) return refreshPromise;
     if (!session?.refresh_token) throw new Error('La sesión expiró. Inicia sesión de nuevo.');
-    const refreshed = await request('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: session.refresh_token }) });
-    saveSession(refreshed);
-    return session.access_token;
+    refreshPromise = (async () => {
+      const refreshed = await request('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: session.refresh_token }) });
+      if (!refreshed?.access_token || !refreshed?.refresh_token) throw new Error('Supabase no pudo renovar la sesión. Inicia sesión de nuevo.');
+      saveSession(refreshed);
+      return session.access_token;
+    })();
+    try { return await refreshPromise; }
+    finally { refreshPromise = null; }
   }
   async function accessToken() {
     if (!session?.access_token) throw new Error('Inicia sesión antes de sincronizar.');
@@ -61,7 +68,9 @@
     return session.access_token;
   }
   async function loadSession() {
-    const stored = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+    let stored;
+    try { stored = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); }
+    catch { localStorage.removeItem(SESSION_KEY); return { expired: true, message: 'La sesión guardada estaba dañada. Inicia sesión una vez para restaurar el acceso automático.' }; }
     if (!stored?.access_token || !stored?.user?.id) return null;
     try {
       session = normalizeSession(stored);
@@ -73,6 +82,11 @@
       saveSession(null);
       return { expired: true, message: error.message || 'La sesión guardada ya no es válida.' };
     }
+  }
+  async function refreshAccessWhenNeeded() {
+    if (!session?.access_token || recoveryPending || !navigator.onLine) return;
+    try { await accessToken(); }
+    catch (error) { saveSession(null); say(`${error.message || 'La sesión ya no está vigente.'} Inicia sesión para volver a sincronizar.`); }
   }
   function credentials() {
     const email = $('#authEmail').value.trim(), password = $('#authPassword').value;
@@ -182,8 +196,10 @@
   $('#authRecoverBtn').onclick = event => run(event.currentTarget, 'Solicitando enlace de recuperación…', recoverAccess);
   $('#authSaveNewPasswordBtn').onclick = event => run(event.currentTarget, 'Guardando nueva contraseña…', saveRecoveredPassword);
   $('#authCancelRecoveryBtn').onclick = cancelRecovery;
-  $('#authSyncBtn').onclick = event => run(event.currentTarget, 'Sincronización manual…', async () => {
-    await window.AgendaSync?.reconcile?.();
+  async function syncNow() {
+    if (typeof window.AgendaSync?.reconcile !== 'function') throw new Error('El calendario todavía está cargando. Espera unos segundos y vuelve a sincronizar.');
+    if (typeof window.AgendaModulesSync?.reconcile !== 'function') throw new Error('Los módulos de sincronización todavía están cargando. Vuelve a intentarlo en unos segundos.');
+    await window.AgendaSync.reconcile();
     const modules = await window.AgendaModulesSync?.reconcile?.(message => { say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronizando · ${message}`; }) || { synced: 0, errors: [] };
     if (window.AgendaPhotoLibrary?.syncCloud) {
       const result = await window.AgendaPhotoLibrary.syncCloud(progress => { const message = `Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`; say(message); const status = $('#dbStatus'); if (status) status.textContent = message; });
@@ -194,7 +210,10 @@
       const summary = `Sincronización terminada · ${modules.synced} módulos actualizados · ${modules.errors.length} errores.`;
       say(summary); const status = $('#dbStatus'); if (status) status.textContent = summary;
       if (modules.errors.length) console.warn('Módulos con errores de sincronización:', modules.errors);
-    }
+    } }
+  ['#authSyncBtn', '#settingsSyncBtn'].forEach(selector => {
+    const button = $(selector);
+    if (button) button.onclick = event => run(event.currentTarget, 'Sincronización manual…', syncNow);
   });
   $('#authLogoutBtn').onclick = event => run(event.currentTarget, 'Cerrando sesión…', async () => {
     if (session?.access_token) await request('/auth/v1/logout', { method: 'POST' }, { authenticated: true });
@@ -215,6 +234,9 @@
       const hasRecoveryLink = await consumeRecoveryLink();
       if (!session && !hasRecoveryLink) say(restored?.expired ? 'La sesión guardada venció. Recupera el acceso por correo o inicia sesión otra vez.' : 'Supabase disponible. Inicia sesión una vez para mantener el acceso automático en este dispositivo.');
       render();
+      window.addEventListener('focus', refreshAccessWhenNeeded);
+      window.addEventListener('online', refreshAccessWhenNeeded);
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshAccessWhenNeeded(); });
     } catch (error) {
       ready = false; say(`${error.message || 'Servicio no disponible'} · los datos locales siguen funcionando.`); render();
     }
