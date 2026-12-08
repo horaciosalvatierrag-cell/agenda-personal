@@ -196,7 +196,10 @@
   $('#authRecoverBtn').onclick = event => run(event.currentTarget, 'Solicitando enlace de recuperación…', recoverAccess);
   $('#authSaveNewPasswordBtn').onclick = event => run(event.currentTarget, 'Guardando nueva contraseña…', saveRecoveredPassword);
   $('#authCancelRecoveryBtn').onclick = cancelRecovery;
-  async function syncNow() { await window.AgendaSync?.reconcile?.();
+  async function syncNow() {
+    if (typeof window.AgendaSync?.reconcile !== 'function') throw new Error('El calendario todavía está cargando. Espera unos segundos y vuelve a sincronizar.');
+    if (typeof window.AgendaModulesSync?.reconcile !== 'function') throw new Error('Los módulos de sincronización todavía están cargando. Vuelve a intentarlo en unos segundos.');
+    await window.AgendaSync.reconcile();
     const modules = await window.AgendaModulesSync?.reconcile?.(message => { say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronizando · ${message}`; }) || { synced: 0, errors: [] };
     if (window.AgendaPhotoLibrary?.syncCloud) {
       const result = await window.AgendaPhotoLibrary.syncCloud(progress => { const message = `Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`; say(message); const status = $('#dbStatus'); if (status) status.textContent = message; });
