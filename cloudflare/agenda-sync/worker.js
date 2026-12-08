@@ -74,6 +74,7 @@ export default {
     if (supabasePath) {
       const allowed = (supabasePath === 'auth/v1/health' && request.method === 'GET')
         || (['auth/v1/signup', 'auth/v1/token', 'auth/v1/logout', 'auth/v1/recover'].includes(supabasePath) && request.method === 'POST')
+        || (supabasePath === 'auth/v1/authorize' && request.method === 'GET')
         || (supabasePath === 'auth/v1/user' && ['GET', 'PUT'].includes(request.method))
         || (supabasePath === 'rest/v1/agenda_sync_records' && request.method === 'GET')
         || (supabasePath === 'rest/v1/agenda_photo_objects' && request.method === 'POST')
@@ -93,6 +94,7 @@ export default {
         const upstream = await fetch(upstreamUrl, {
           method: request.method,
           headers,
+          redirect: supabasePath === 'auth/v1/authorize' ? 'manual' : 'follow',
           body: request.method === 'GET' || request.method === 'HEAD' ? undefined : request.body,
           signal: AbortSignal.timeout(20000)
         });

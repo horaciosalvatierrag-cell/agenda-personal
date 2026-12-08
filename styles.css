@@ -453,3 +453,4 @@ label input:focus, label select:focus, label textarea:focus { border-color: var(
 @media(max-width:370px){.sync-btn{width:33px;min-height:33px}}
 .account-panel{margin-bottom:14px;padding:18px 22px}.account-panel .auth-card{margin:0;padding:0;border:0}
 \n.settings-sync-btn{justify-self:start;min-height:38px;padding:8px 14px}.settings-sync-btn span:last-child{display:inline}\n@media(max-width:680px){.settings-sync-btn{width:auto;padding:8px 14px}.settings-sync-btn span:last-child{display:inline}}\n
+.auth-github-btn{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#24292f;color:#fff;border:1px solid #24292f;font-weight:650}.auth-github-btn:hover{background:#32383f}.auth-divider{margin:12px 0;color:var(--muted,#777);font-size:.85rem;text-align:center}
