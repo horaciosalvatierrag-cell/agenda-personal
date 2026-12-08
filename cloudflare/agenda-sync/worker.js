@@ -64,8 +64,13 @@ export default {
     }
 
     const origin = request.headers.get('origin') || '';
+    const isOAuthNavigation = url.pathname === '/v1/supabase/auth/v1/authorize'
+      && request.method === 'GET' && !origin;
     const cors = corsHeaders(origin, env);
-    if (!cors) return new Response('Origin not allowed', { status: 403 });
+    // OAuth authorization is a top-level browser navigation, so browsers do
+    // not attach an Origin header. Permit only this exact GET endpoint without
+    // CORS; all API, REST, file and photo routes remain origin-restricted.
+    if (!cors && !isOAuthNavigation) return new Response('Origin not allowed', { status: 403 });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
 
     const supabasePath = url.pathname.startsWith('/v1/supabase/')
@@ -99,7 +104,7 @@ export default {
           signal: AbortSignal.timeout(20000)
         });
         const responseHeaders = new Headers(upstream.headers);
-        for (const [name, value] of Object.entries(cors)) responseHeaders.set(name, value);
+        if (cors) for (const [name, value] of Object.entries(cors)) responseHeaders.set(name, value);
         responseHeaders.set('cache-control', 'no-store');
         return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
       } catch {
