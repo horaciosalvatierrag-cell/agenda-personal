@@ -452,3 +452,4 @@ label input:focus, label select:focus, label textarea:focus { border-color: var(
 @media(max-width:680px){.sync-btn{width:36px;min-height:36px;padding:0}.sync-btn span:last-child{display:none}}
 @media(max-width:370px){.sync-btn{width:33px;min-height:33px}}
 .account-panel{margin-bottom:14px;padding:18px 22px}.account-panel .auth-card{margin:0;padding:0;border:0}
+\n.settings-sync-btn{justify-self:start;min-height:38px;padding:8px 14px}.settings-sync-btn span:last-child{display:inline}\n@media(max-width:680px){.settings-sync-btn{width:auto;padding:8px 14px}.settings-sync-btn span:last-child{display:inline}}\n
