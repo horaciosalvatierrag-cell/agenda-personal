@@ -95,6 +95,17 @@
 .finance-debt-observations{margin-top:12px;padding-top:9px;border-top:1px solid #edf0f2}
 .finance-debt-observations h4{margin:0 0 5px;color:#596772;font-size:10px}
 .finance-debt-observations p{margin:0;color:#77838b;font-size:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.finance-debt-observations .finance-observation-subtitle{margin-top:12px}
+.finance-observation-payments{display:grid;gap:5px;margin-top:5px}
+.finance-observation-payment{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:5px 0;border-bottom:1px solid #edf0f2;color:#596772;font-size:10px;line-height:1.4}
+.finance-observation-payment span{min-width:0;overflow-wrap:anywhere}
+.finance-observation-payment b{color:#35434d;font-size:10px;white-space:nowrap}
+.finance-debt-observations .finance-no-payments{font-style:italic}
+.finance-observation-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px;padding:9px;background:#f5f8fb;border-radius:8px}
+.finance-observation-summary span{display:flex;flex-direction:column;gap:3px;color:#77838b;font-size:9px}
+.finance-observation-summary b{color:#35434d;font-size:11px}
+.finance-observation-summary span:last-child{grid-column:1/-1}
+
 .debt-payment-table{min-width:0;margin:7px 0 10px}
 .debt-payment-heading,.debt-payment-row{display:grid;grid-template-columns:minmax(68px,.8fr) minmax(0,1.5fr) auto 24px;align-items:center;gap:7px;padding:7px 0;border-top:1px solid #edf0f2;color:#53616b;font-size:9px}
 .debt-payment-heading{color:#77838b;font-weight:700}
