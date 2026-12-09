@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#0078d4"><meta name="description" content="Agenda personal privada, diario, calendario perpetuo y funcionamiento sin conexión.">
+  <meta name="theme-color" content="#4b2e20"><meta name="description" content="Agenda personal privada, diario, calendario perpetuo y funcionamiento sin conexión.">
   <meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' https://agenda-r2-gateway.horaciosalvatierrag.workers.dev; font-src 'self'; manifest-src 'self'; worker-src 'self'">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Agenda">
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><link rel="stylesheet" href="./styles.css"><link rel="stylesheet" href="./finance.css"><link rel="stylesheet" href="./vault.css"><link rel="stylesheet" href="./contacts.css"><link rel="stylesheet" href="./tetris.css"><link rel="stylesheet" href="./space-invaders.css"><link rel="stylesheet" href="./pong.css"><link rel="stylesheet" href="./backup.css">
@@ -14,7 +14,8 @@
       <a class="brand" href="./"><span class="brand-mark">a.</span><span>agenda<small>tu espacio personal</small></span></a>
       <button id="newBtn" class="new-btn"><span>＋</span> Nueva actividad</button>
       <div class="side-label">VISTAS</div>
-      <button class="nav-item active" data-view="month"><span>▦</span> Calendario</button>
+      <button class="nav-item active" data-view="home"><span>⌂</span> Inicio</button>
+      <button class="nav-item" data-view="month"><span>▦</span> Calendario</button>
       <button class="nav-item" data-view="list"><span>☷</span> Actividades</button>
       <button class="nav-item" data-view="upcoming"><span>◷</span> Próximas <b id="upcomingCount" class="count"></b></button>
       <button class="nav-item" data-view="diary"><span>✎</span> Diario</button>
@@ -28,6 +29,25 @@
     </aside>
     <main class="main">
       <header class="topbar"><div><div class="eyebrow" id="todayLabel"></div><h1 id="pageTitle">Tu calendario</h1></div><div class="top-actions"><button class="install-btn" id="installBtn"><span>⇩</span><span id="installBtnLabel">Instalar app</span></button><div class="game-menu-wrap"><button class="game-btn" id="gameBtn" type="button" aria-label="Abrir menú de juegos" aria-expanded="false" aria-controls="gameMenu"><span aria-hidden="true">▦</span><span>JUEGO</span></button><div id="gameMenu" class="game-menu hidden" role="menu"><button type="button" role="menuitem" data-game-option="tetris">▦ TETRIS</button><button type="button" role="menuitem" data-game-option="invaders">✦ SPACE INVADERS</button><button type="button" role="menuitem" data-game-option="pong">◉ PONG</button></div></div><button id="authSyncBtn" class="sync-btn hidden" type="button" aria-label="Sincronizar ahora" title="Sincronizar ahora"><span aria-hidden="true">↻</span><span>Sincronizar</span></button><button class="icon-btn" id="notifyBtn" title="Activar notificaciones">♢<span class="notify-dot"></span></button></div></header>
+      <section id="homeView" class="home-view">
+        <div class="home-hero"><div class="home-brand"><span class="home-brand-mark">A</span><div><h2>AGENDA</h2><p>Panel personal de administración</p></div></div><div class="home-hero-copy"><span>ESPACIO PERSONAL</span><h2>Organiza. Controla. Avanza.</h2><p>Tus actividades, recursos y proyectos en un solo lugar.</p></div></div>
+        <div class="home-section-heading"><div><span class="eyebrow">MÓDULOS</span><h2>¿Qué deseas administrar?</h2></div><span class="home-section-note">Acceso directo</span></div>
+        <div class="home-module-grid">
+          <button class="home-module-card" data-home-view="month"><span class="home-module-icon">▦</span><strong>Calendario</strong><small>Eventos y actividades</small></button>
+          <button class="home-module-card" data-home-view="finance"><span class="home-module-icon">＄</span><strong>Finanzas</strong><small>Ingresos, gastos y deudas</small></button>
+          <button class="home-module-card" data-home-view="diary"><span class="home-module-icon">♡</span><strong>Diario</strong><small>Notas y experiencias</small></button>
+          <button class="home-module-card" data-home-view="contacts"><span class="home-module-icon">♧</span><strong>Contactos</strong><small>Agenda personal</small></button>
+          <button class="home-module-card" data-home-view="media"><span class="home-module-icon">▣</span><strong>Galería</strong><small>Fotografías y favoritos</small></button>
+          <button class="home-module-card" data-home-view="vault"><span class="home-module-icon">⚿</span><strong>Bóveda</strong><small>Información protegida</small></button>
+          <button class="home-module-card" data-home-view="list"><span class="home-module-icon">☷</span><strong>Actividades</strong><small>Listado y seguimiento</small></button>
+          <button class="home-module-card" data-home-view="upcoming"><span class="home-module-icon">◷</span><strong>Próximas</strong><small>Actividades pendientes</small></button>
+          <button class="home-module-card" data-home-view="game"><span class="home-module-icon">♧</span><strong>Juegos</strong><small>Tetris, Space Invaders y Pong</small></button>
+          <button class="home-module-card" data-home-view="settings"><span class="home-module-icon">⚙</span><strong>Configuración</strong><small>Cuenta y preferencias</small></button>
+          <button class="home-module-card home-module-future" type="button" disabled><span class="home-module-icon">♡</span><strong>Mi salud</strong><small>Módulo en preparación</small><em>Próximamente</em></button>
+          <button class="home-module-card home-module-future" type="button" disabled><span class="home-module-icon">◎</span><strong>Metas y avances</strong><small>Objetivos y seguimiento</small><em>Próximamente</em></button>
+        </div>
+        <div class="home-footer-note">Otros servicios: Diario de voz · Respaldo y restauración · Sincronización manual.</div>
+      </section>
       <section id="calendarView" class="panel">
         <div class="calendar-toolbar"><div class="month-control"><button class="arrow" id="prevMonth" aria-label="Mes anterior">‹</button><h2 id="monthTitle"></h2><button class="arrow" id="nextMonth" aria-label="Mes siguiente">›</button><button id="todayBtn" class="today-btn">Hoy</button></div><div class="view-chip">MES <span>⌄</span></div></div>
         <div class="weekdays"><span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span></div>
