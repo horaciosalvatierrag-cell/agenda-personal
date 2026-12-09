@@ -75,3 +75,37 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(prefers-reduced-motion:no-preference){
  .home-module-card,.new-btn,.save-btn,.nav-item,.finance-tabs button{transition:background .18s,border-color .18s,box-shadow .18s,color .18s,transform .18s}
 }
+
+
+/* Navegación móvil superior: elimina por completo la barra fija inferior. */
+@media(max-width:680px){
+  .sidebar{
+    position:sticky!important;top:0!important;inset:auto!important;z-index:100!important;
+    display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;
+    gap:4px!important;width:100%!important;height:68px!important;overflow-x:auto!important;overflow-y:hidden!important;
+    padding:6px 10px!important;border:0!important;border-bottom:1px solid #d9c6b8!important;
+    background:linear-gradient(110deg,#382219f7,#684630f7)!important;
+    box-shadow:0 3px 14px #38221920!important;backdrop-filter:blur(14px)!important;
+    scrollbar-width:none!important;
+  }
+  .sidebar::-webkit-scrollbar{display:none}
+  .sidebar .brand{display:flex!important;flex:0 0 auto!important;gap:7px!important;margin:0 7px 0 0!important;
+    color:#fff!important;font-size:15px!important;white-space:nowrap!important}
+  .sidebar .brand small{color:#ead9cd!important;font-size:9px!important}
+  .sidebar .brand-mark{width:31px!important;height:31px!important;border-radius:9px!important;font-size:17px!important}
+  .sidebar .new-btn,.sidebar .side-label,.sidebar .side-foot{display:none!important}
+  .sidebar .nav-item{
+    display:flex!important;flex:0 0 66px!important;flex-direction:column!important;align-items:center!important;
+    justify-content:center!important;gap:2px!important;min-width:66px!important;min-height:52px!important;
+    margin:0!important;padding:4px 2px!important;border-radius:8px!important;color:#f6eee8!important;
+    background:transparent!important;text-align:center!important;font-size:9px!important;white-space:nowrap!important
+  }
+  .sidebar .nav-item span{width:auto!important;color:#f0dfd2!important;font-size:16px!important}
+  .sidebar .nav-item.active{color:#fff!important;background:#ffffff24!important;font-weight:700!important}
+  .sidebar .nav-item.active span{color:#fff!important}
+  .sidebar .nav-item::before,.sidebar .nav-item.active::before{display:none!important}
+  .sidebar .count{position:absolute!important;top:1px!important;right:calc(50% - 20px)!important;
+    min-width:14px!important;padding:1px 3px!important;border-radius:8px!important;color:#382219!important;
+    background:#f1d6c1!important;font-size:8px!important}
+  .main{width:100%!important;margin:0!important;padding:16px 12px 24px!important}
+}
