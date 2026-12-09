@@ -1,0 +1,77 @@
+/* Identidad visual ejecutiva café degradado para todos los módulos de AGENDA. */
+:root{
+  --blue:#80513b;--blue-dark:#563323;--blue-soft:#f3e9e2;
+  --ink:#30251f;--muted:#75675e;--subtle:#9b8b80;--line:#e8ddd5;
+  --paper:#fffdfb;--canvas:#f6f1ed;--green:#28734d;--green-soft:#e8f3ec;
+  --purple:#80618f;--purple-soft:#f1eaf4;--orange:#b65d32;--orange-soft:#faeee7;
+  --amber:#987027;--amber-soft:#f8f1df;
+  --shadow:0 2px 8px #4027190d,0 14px 34px #4027190a;
+}
+body{color:var(--ink);background:radial-gradient(ellipse at 82% 0,#eadbd0 0,transparent 36rem),var(--canvas)}
+.sidebar{background:#fffdfbf2;border-right-color:#e4d7cd}
+.brand-mark,.home-brand-mark{background:linear-gradient(145deg,#9b6b4d,#4b2e20)!important;box-shadow:0 5px 13px #4b2e2033!important}
+.home-hero,.home-module-card:hover,.insight-panel,.diary-recent,.finance-notice,.finance-tabs button.active{
+  border-color:#d8bba8!important;
+}
+.home-hero{background:linear-gradient(120deg,#382219 0%,#65432f 48%,#a77755 100%)!important;color:#fff!important}
+.home-hero :is(h2,p,span){color:inherit}
+.home-module-card{border-color:var(--line)!important;background:linear-gradient(155deg,#fffdfb,#f7f0ea)!important;color:var(--ink)!important}
+.home-module-card:hover{background:linear-gradient(145deg,#f6ece4,#ead8c9)!important;box-shadow:0 8px 22px #4b2e2018!important}
+.home-module-icon{color:#80513b!important;background:#f0e3d9!important}
+.home-module-future{background:#f5f0ec!important}
+.new-btn,.save-btn,.sync-btn,.auth-btn:not(.auth-github-btn),.finance-form>.save-btn,.finance-payment-form .save-btn,.finance-savings-form .save-btn{
+  color:#fff!important;background:linear-gradient(120deg,#80513b,#4b2e20)!important;border-color:transparent!important;
+  box-shadow:0 4px 12px #4b2e2024!important
+}
+.new-btn:hover,.save-btn:hover,.sync-btn:hover,.auth-btn:hover{background:linear-gradient(120deg,#94684e,#563323)!important}
+.nav-item.active,.finance-tabs button.active,.photo-filter-button.current,.view-chip.active{
+  color:#563323!important;background:#f1e5dc!important
+}
+.nav-item.active::before{background:linear-gradient(180deg,#a87957,#563323)!important}
+.nav-item.active span,.privacy-icon,.count,.week-summary b,.finance-total,.finance-tabs button.active{color:#70452f!important}
+.install-btn,.game-btn,.small-add,.today-btn,.view-chip,.arrow{
+  border-color:#ddc8b9!important;color:#68442f!important;background:#fbf6f2!important
+}
+.install-btn:hover,.game-btn:hover,.small-add:hover,.today-btn:hover,.arrow:hover{
+  border-color:#b58a6b!important;background:#f2e7de!important;color:#563323!important
+}
+.panel,.finance-block,.finance-metric,.finance-form,.backup-panel,.account-panel{
+  border-color:var(--line)!important;background:var(--paper)!important
+}
+.calendar-toolbar,.list-heading,.diary-top,.media-heading{border-color:var(--line)!important}
+.day-cell.today .day-number,.week-dots i.has,.day-bar:not(.work):not(.health):not(.home),.done-toggle.done{
+  background:#80513b!important;border-color:#80513b!important
+}
+.day-cell.selected:not(.today){background:#f8f0ea!important}
+.day-cell.selected:not(.today) .day-number{outline-color:#b58a6b!important;color:#68442f!important}
+.event-pill{color:#68442f!important;background:#f1e5dc!important}
+.event-pill.work{color:#665078!important;background:#f1eaf4!important}
+.event-pill.health{color:#984a2b!important;background:#faeee7!important}
+.event-pill.home{color:#80601e!important;background:#f8f1df!important}
+.insight-panel{background:linear-gradient(145deg,#f1e6dd,#fbf8f5 75%)!important}
+.small-add{border-color:#ddc8b9!important}
+.filters :is(input,select):focus,.finance-form :is(input,select,textarea):focus,.finance-filter :is(input,select):focus,.backup-password-label input:focus{
+  border-color:#9b6b4d!important;box-shadow:0 0 0 2px #80513b22!important;outline:none
+}
+.finance-progress::-webkit-progress-value,.finance-category-progress::-webkit-progress-value{background:linear-gradient(90deg,#a87957,#563323)!important}
+.finance-progress::-moz-progress-bar,.finance-category-progress::-moz-progress-bar{background:linear-gradient(90deg,#a87957,#563323)!important}
+.finance-chart-legend .income,.finance-month-bar i.income{background:#80513b!important}
+.finance-chart-legend .expense,.finance-month-bar i.expense{background:#b65d32!important}
+.finance-tabs button:hover,.game-menu button:hover,.game-menu button:focus-visible{background:#f3e9e2!important;color:#563323!important}
+.game-menu{border-color:var(--line)!important;background:var(--paper)!important}
+.game-menu button{color:var(--ink)!important}
+.photo-filter-button.current,.photo-filter-button:hover{border-color:#b58a6b!important;background:#f3e9e2!important;color:#563323!important}
+.media-search-field:focus-within,.photo-search-field:focus-within{border-color:#9b6b4d!important;box-shadow:0 0 0 2px #80513b20!important}
+.backup-restore-mode input,.backup-progress{accent-color:#80513b!important}
+.auth-card,.backup-capacity,.backup-summary{border-color:var(--line)!important}
+.auth-link,.text-btn,.day-edit{color:#80513b}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #a87957!important;outline-offset:2px}
+:where(.finance-app,.account-panel,.backup-panel,.diary-layout,.media-view,.tetris-view,.invaders-view,.pong-view) :is(.panel,.finance-block,.finance-form,.finance-metric){
+  --blue:#80513b;--blue-dark:#563323;--blue-soft:#f3e9e2
+}
+/* Los estados funcionales conservan sus colores semánticos: éxito verde, alerta ámbar y error rojo. */
+.finance-positive,.offline i{color:#28734d!important}
+.finance-negative,.error,.backup-status.error{color:#a4262c!important}
+@media(prefers-reduced-motion:no-preference){
+ .home-module-card,.new-btn,.save-btn,.nav-item,.finance-tabs button{transition:background .18s,border-color .18s,box-shadow .18s,color .18s,transform .18s}
+}
