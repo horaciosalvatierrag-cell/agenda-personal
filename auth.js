@@ -226,12 +226,12 @@
     const modules = await window.AgendaModulesSync?.reconcile?.(message => { say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronizando · ${message}`; }) || { synced: 0, errors: [] };
     if (window.AgendaPhotoLibrary?.syncCloud) {
       const result = await window.AgendaPhotoLibrary.syncCloud(progress => { const message = `Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`; say(message); const status = $('#dbStatus'); if (status) status.textContent = message; });
-      const summary = `Sincronización terminada · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${modules.errors.length + result.failures} errores.`;
-      say(summary); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      const summary = `Sincronización concluida · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${modules.errors.length + result.failures} errores.`;
+      say('Sincronización concluida'); const status = $('#dbStatus'); if (status) status.textContent = summary;
       if (modules.errors.length) console.warn('Módulos con errores de sincronización:', modules.errors);
     } else {
-      const summary = `Sincronización terminada · ${modules.synced} módulos actualizados · ${modules.errors.length} errores.`;
-      say(summary); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      const summary = `Sincronización concluida · ${modules.synced} módulos actualizados · ${modules.errors.length} errores.`;
+      say('Sincronización concluida'); const status = $('#dbStatus'); if (status) status.textContent = summary;
       if (modules.errors.length) console.warn('Módulos con errores de sincronización:', modules.errors);
     } }
   ['#authSyncBtn', '#settingsSyncBtn'].forEach(selector => {
