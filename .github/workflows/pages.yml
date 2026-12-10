@@ -1,4 +1,5 @@
 name: Publicar agenda en GitHub Pages
+# Permiso actions:read requerido para que deploy-pages consulte el artefacto del mismo run.
 on:
   push:
     branches: [main, github-pages-deploy]
