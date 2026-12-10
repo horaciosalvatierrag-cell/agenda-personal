@@ -1,5 +1,5 @@
 name: Publicar agenda en GitHub Pages
-# Permiso actions:read requerido para que deploy-pages consulte el artefacto del mismo run.
+# Cada intento usa un nombre de artefacto distinto para evitar colisiones al reintentar un run.
 on:
   push:
     branches: [main, github-pages-deploy]
@@ -27,6 +27,9 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: .
+          name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Publicar en GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
