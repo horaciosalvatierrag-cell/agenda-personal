@@ -161,6 +161,8 @@ app.post('/api/auth/register/verify', requireConfiguredOrigin, async (req, res) 
     if (pending.authenticated && currentUser(req)?.id !== pending.userId) return res.status(401).json({ error: 'La sesión expiró' });
     const verification = await verifyRegistrationResponse({ response: req.body?.credential, expectedChallenge: pending.challenge, expectedOrigin: appOrigin, expectedRPID: rpID(), requireUserVerification: true });
     if (!verification.verified || !verification.registrationInfo) return res.status(400).json({ error: 'No se pudo verificar la passkey' });
+    // Recheck after the asynchronous verification step to prevent concurrent first-account registrations.
+    if (!pending.authenticated && !registrationAllowed()) return res.status(403).json({ error: 'El registro de nuevas cuentas está cerrado.' });
     const { credential } = verification.registrationInfo;
     const duplicate = db.prepare('SELECT user_id FROM passkeys WHERE credential_id=?').get(credential.id);
     if (duplicate) return res.status(409).json({ error: 'Esta passkey ya está asociada a una cuenta' });
