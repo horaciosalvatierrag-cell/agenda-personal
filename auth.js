@@ -3,6 +3,7 @@
   const $ = (selector) => document.querySelector(selector);
   const controls = ['#authRegisterBtn', '#authLoginBtn', '#authAddPasskeyBtn', '#authSyncBtn', '#authLogoutBtn'];
   let ready = false;
+  let registrationOpen = false;
   let account = null;
   const b64decode = (value) => {
     const normalized = value.replace(/-/g, '+').replace(/_/g, '/');
@@ -24,7 +25,7 @@
   function say(message) { $('#authStatus').textContent = message; }
   function visible(selector, yes) { $(selector).classList.toggle('hidden', !yes); }
   function render() {
-    visible('#authRegisterBtn', ready && !account);
+    visible('#authRegisterBtn', ready && !account && registrationOpen);
     visible('#authLoginBtn', ready && !account);
     visible('#authAddPasskeyBtn', ready && Boolean(account));
     visible('#authSyncBtn', ready && Boolean(account));
@@ -45,10 +46,12 @@
     try {
       const config = await api('/api/config');
       if (!config.configured) throw new Error('El servidor de acceso aún se está configurando.');
+      registrationOpen = config.registrationOpen === true;
       ready = true;
       await readSession();
     } catch (error) {
       ready = false;
+      registrationOpen = false;
       account = null;
       say(location.hostname.endsWith('github.io') ? 'Para passkeys y sincronización, abre la app alojada en Railway.' : 'El servicio de sincronización no está disponible. Tus datos locales siguen funcionando.');
       render();
