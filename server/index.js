@@ -18,6 +18,7 @@ const app = express();
 const port = Number(process.env.PORT || 3000);
 const dbPath = process.env.DB_PATH || path.join(__dirname, 'data', 'agenda.sqlite');
 const appOrigin = process.env.APP_ORIGIN;
+const allowPublicRegistration = process.env.ALLOW_PUBLIC_REGISTRATION === 'true';
 const sessionCookie = 'agenda_session';
 const stateCookie = 'agenda_webauthn_state';
 const challengeTtl = 5 * 60 * 1000;
@@ -49,6 +50,10 @@ db.exec(`
 `);
 
 const hash = (value) => crypto.createHash('sha256').update(value).digest('hex');
+function registrationAllowed() {
+  if (allowPublicRegistration) return true;
+  return db.prepare('SELECT COUNT(*) AS count FROM users').get().count === 0;
+}
 const randomToken = () => crypto.randomBytes(32).toString('base64url');
 const cookieOptions = (maxAge) => ({ httpOnly: true, secure: true, sameSite: 'strict', path: '/', maxAge });
 const rpID = () => appOrigin ? new URL(appOrigin).hostname : 'localhost';
@@ -122,7 +127,7 @@ function apiError(res, error) {
   return res.status(400).json({ error: 'No se pudo completar la operación. Intenta de nuevo.' });
 }
 
-app.get('/api/config', (req, res) => res.json({ configured: Boolean(appOrigin) }));
+app.get('/api/config', (req, res) => res.json({ configured: Boolean(appOrigin), registrationOpen: registrationAllowed() }));
 app.get('/api/me', (req, res) => {
   const user = currentUser(req);
   if (!user) return res.json({ authenticated: false });
@@ -133,6 +138,7 @@ app.get('/api/me', (req, res) => {
 app.post('/api/auth/register/options', requireConfiguredOrigin, async (req, res) => {
   try {
     const sessionUser = currentUser(req);
+    if (!sessionUser && !registrationAllowed()) return res.status(403).json({ error: 'El registro de nuevas cuentas está cerrado.' });
     const userId = sessionUser?.id || crypto.randomUUID();
     const displayName = sessionUser?.display_name || 'Mi agenda';
     const existing = sessionUser ? db.prepare('SELECT credential_id, transports FROM passkeys WHERE user_id=?').all(userId) : [];
@@ -151,6 +157,7 @@ app.post('/api/auth/register/verify', requireConfiguredOrigin, async (req, res) 
   try {
     const pending = readChallenge(req, res, 'register');
     if (!pending) return res.status(400).json({ error: 'El reto caducó; vuelve a intentarlo' });
+    if (!pending.authenticated && !registrationAllowed()) return res.status(403).json({ error: 'El registro de nuevas cuentas está cerrado.' });
     if (pending.authenticated && currentUser(req)?.id !== pending.userId) return res.status(401).json({ error: 'La sesión expiró' });
     const verification = await verifyRegistrationResponse({ response: req.body?.credential, expectedChallenge: pending.challenge, expectedOrigin: appOrigin, expectedRPID: rpID(), requireUserVerification: true });
     if (!verification.verified || !verification.registrationInfo) return res.status(400).json({ error: 'No se pudo verificar la passkey' });
