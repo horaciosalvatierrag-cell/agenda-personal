@@ -21,6 +21,7 @@
     visible('#authCancelRecoveryBtn', ready && recoveryPending);
     visible('#authSyncBtn', ready && signedIn);
     visible('#settingsSyncBtn', ready && signedIn);
+    visible('#settingsFinanceSyncBtn', ready && signedIn);
     visible('#authLogoutBtn', ready && signedIn);
     if (signedIn) {
       say(`Conectada a Supabase · ${session.user?.email || 'cuenta activa'}`);
@@ -237,6 +238,13 @@
   ['#authSyncBtn', '#settingsSyncBtn'].forEach(selector => {
     const button = $(selector);
     if (button) button.onclick = event => run(event.currentTarget, 'Sincronización manual…', syncNow);
+  });
+  const financeSyncButton = $('#settingsFinanceSyncBtn');
+  if (financeSyncButton) financeSyncButton.onclick = event => run(event.currentTarget, 'Sincronizando Finanzas…', async () => {
+    if (typeof window.AgendaModulesSync?.reconcileFinance !== 'function') throw new Error('El módulo financiero todavía está cargando. Vuelve a intentarlo en unos segundos.');
+    const result = await window.AgendaModulesSync.reconcileFinance(message => { say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronizando · ${message}`; });
+    const summary = `Finanzas sincronizadas · ${result.synced ? 'copia local y remota combinadas' : 'ya estaban actualizadas'}.`;
+    say(summary); const status = $('#dbStatus'); if (status) status.textContent = summary;
   });
   $('#authLogoutBtn').onclick = event => run(event.currentTarget, 'Cerrando sesión…', async () => {
     if (session?.access_token) await request('/auth/v1/logout', { method: 'POST' }, { authenticated: true });

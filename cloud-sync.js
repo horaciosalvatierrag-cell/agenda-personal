@@ -144,5 +144,17 @@
       return result;
     } finally { running = false; }
   }
-  window.AgendaModulesSync = { reconcile };
+  async function reconcileFinance(onProgress = () => {}) {
+    if (!window.AgendaAuth?.account) throw new Error('Inicia sesión para sincronizar.');
+    if (running) throw new Error('Ya hay una sincronización en curso.');
+    running = true;
+    try {
+      const module = MODULES.find(item => item.key === 'finance');
+      onProgress(`${module.label}: comprobando…`);
+      const result = await syncModule(module, onProgress);
+      onProgress(`${module.label}: ${result.note}`);
+      return { synced: result.synced, skipped: result.skipped, note: result.note };
+    } finally { running = false; }
+  }
+  window.AgendaModulesSync = { reconcile, reconcileFinance };
 })();
