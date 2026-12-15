@@ -13,21 +13,36 @@
     const browser = /Edg\//.test(ua) ? 'Microsoft Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Google Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Navegador no identificado';
     const os = /Windows NT/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS/iPadOS' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'Sistema no identificado';
     const kind = /Android|iPhone|iPad|iPod/.test(ua) ? 'Teléfono' : /Windows|Macintosh|Linux/.test(ua) ? 'PC' : 'Dispositivo';
-    const rawModel = ua.match(/;\\s*([^;()]+?)\\s+Build\\//i)?.[1]?.trim() || '';
+    const rawModel = ua.match(/;\s*([^;()]+?)\s+Build\\//i)?.[1]?.trim() || '';
     const platformModel = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : rawModel;
-    const brand = /\\bVIVO\\b|^V[0-9]{4}[A-Z]?$/i.test(platformModel) ? 'VIVO' :
-      /\\bHONOR\\b|^CRT-|^ELI-|^BVL-|^REA-|^NTN-/i.test(platformModel) ? 'HONOR' :
-      /\\bSAMSUNG\\b|^SM-[A-Z0-9]+/i.test(platformModel) ? 'SAMSUNG GALAXY' :
-      /\\bOPPO\\b|^CPH[0-9]+/i.test(platformModel) ? 'OPPO' :
-      /\\bREDMI\\b|^M[0-9]{4}|^230[0-9]+/i.test(platformModel) ? 'XIAOMI / REDMI' :
-      /\\bPOCO\\b/i.test(platformModel) ? 'POCO' :
-      /\\bMOTOROLA\\b|^XT[0-9]+/i.test(platformModel) ? 'MOTOROLA' :
-      /\\bREALME\\b|^RMX[0-9]+/i.test(platformModel) ? 'REALME' :
+    const brand = /\bVIVO\b|^V[0-9]{4}[A-Z]?$/i.test(platformModel) ? 'VIVO' :
+      /\bHONOR\b|^CRT-|^ELI-|^BVL-|^REA-|^NTN-/i.test(platformModel) ? 'HONOR' :
+      /\bSAMSUNG\b|^SM-[A-Z0-9]+/i.test(platformModel) ? 'SAMSUNG GALAXY' :
+      /\bOPPO\b|^CPH[0-9]+/i.test(platformModel) ? 'OPPO' :
+      /\bREDMI\b|^M[0-9]{4}|^230[0-9]+/i.test(platformModel) ? 'XIAOMI / REDMI' :
+      /\bPOCO\b/i.test(platformModel) ? 'POCO' :
+      /\bMOTOROLA\b|^XT[0-9]+/i.test(platformModel) ? 'MOTOROLA' :
+      /\bREALME\b|^RMX[0-9]+/i.test(platformModel) ? 'REALME' :
       /iPhone/.test(ua) ? 'APPLE IPHONE' : /iPad/.test(ua) ? 'APPLE IPAD' :
       /Windows NT/.test(ua) ? 'COMPUTADORA WINDOWS' : /Macintosh/.test(ua) ? 'APPLE MAC' :
       /Linux/.test(ua) ? 'COMPUTADORA LINUX' : 'DISPOSITIVO NO IDENTIFICADO';
     const model = platformModel || brand;
     return { browser, os, kind, model, brand };
+  };
+  const identifyBrand = (model, kind, os) => {
+    const value = String(model || '').trim().toUpperCase();
+    if (/VIVO|^V[0-9]{4}[A-Z]?$/.test(value)) return 'VIVO';
+    if (/HONOR|^(CRT|ELI|BVL|REA|NTN)-/.test(value)) return 'HONOR';
+    if (/SAMSUNG|^SM-/.test(value)) return 'SAMSUNG GALAXY';
+    if (/OPPO|^CPH[0-9]+/.test(value)) return 'OPPO';
+    if (/REDMI|^M[0-9]{4}|^230[0-9]+/.test(value)) return 'XIAOMI / REDMI';
+    if (/POCO/.test(value)) return 'POCO';
+    if (/MOTOROLA|^XT[0-9]+/.test(value)) return 'MOTOROLA';
+    if (/REALME|^RMX[0-9]+/.test(value)) return 'REALME';
+    if (/IPHONE/.test(value)) return 'APPLE IPHONE';
+    if (/IPAD/.test(value)) return 'APPLE IPAD';
+    if (kind === 'PC') return os === 'macOS' ? 'APPLE MAC' : os === 'Windows' ? 'COMPUTADORA WINDOWS' : 'COMPUTADORA';
+    return 'TELÉFONO NO IDENTIFICADO';
   };
   const line = (label,value) => { const row=document.createElement('div');row.className='device-info-line';const a=document.createElement('span'),b=document.createElement('span');a.textContent=label;b.textContent=value||'No disponible';row.append(a,b);return row; };
   const setDot = mode => { const dot=$('deviceStatusDot');dot.className='device-status-dot'+(mode==='offline'?' offline':mode==='error'?' error':''); };
@@ -64,7 +79,7 @@
       }
       for(const [id,data] of devices) {
         const item=document.createElement('div');item.className='device-item';
-        const strong=document.createElement('strong');strong.textContent=(id===deviceId?'Este dispositivo':'Dispositivo registrado')+' · '+(data.name||'NOMBRE NO DISPONIBLE')+(data.model?' · '+data.model:'');
+        const strong=document.createElement('strong');strong.textContent=(id===deviceId?'Este dispositivo':'Dispositivo registrado')+' · '+identifyBrand(data.name,data.kind,data.os)+(data.model?' · '+data.model:'');
         const small=document.createElement('small');small.textContent=(data.kind==='No identificado'?'Tipo no identificado':data.kind)+' · '+data.os+' · Última actividad: '+(data.last?new Date(data.last).toLocaleString():'Sin fecha')+' · Módulos: '+(data.modules.size?[...data.modules].join(', '):'No identificados');
         item.append(strong,small);list.append(item);
       }
