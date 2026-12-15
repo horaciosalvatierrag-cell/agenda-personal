@@ -101,12 +101,12 @@
   async function collectLocalData() {
     const modules = [window.AgendaLocalStore, window.AgendaFinance, window.AgendaContacts, window.AgendaPhotoLibrary, window.AgendaVault];
     if (modules.some(module => !module)) throw new Error('No están listos todos los almacenes locales. Recarga Agenda e inténtalo de nuevo.');
-    const [sqlite, finance, contacts, photos, vault, voice] = await Promise.all([
+    const [sqlite, finance, contacts, photos, vault] = await Promise.all([
       window.AgendaLocalStore.backupExport(), window.AgendaFinance.backupExport(), window.AgendaContacts.backupExport(),
-      window.AgendaPhotoLibrary.backupExport(), window.AgendaVault.backupExport(), exportVoiceDiary()
+      window.AgendaPhotoLibrary.backupExport(), window.AgendaVault.backupExport()
     ]);
     return {
-      sqlite: asBytes(sqlite), finance, contacts, photos, vault, voice,
+      sqlite: asBytes(sqlite), finance, contacts, photos, vault,
       settings: { preferences: window.AgendaI18n?.preferences?.() || { theme: 'light', language: 'es' } },
       counts: window.AgendaLocalStore.backupSummary()
     };
@@ -147,7 +147,6 @@
         finance: data.finance.length, contacts: data.contacts.contacts.length,
         photos: data.photos.photos.length, originals: data.photos.originals.length,
         thumbnails: data.photos.thumbnails.length, vaultRecords: data.vault.records.length,
-        voiceDiaryRecords: data.voice.stores.reduce((total, store) => total + store.rows.length, 0)
       }
     };
     const addJson = (logicalName, value) => {
@@ -478,7 +477,6 @@
     checkCancelled();
     const vaultResult = await window.AgendaVault.backupRestore(data.vault, mode);
     checkCancelled();
-    await restoreVoiceDiary(data.voice, mode);
     if (mode === 'replace') window.AgendaI18n?.setPreferences?.(data.settings?.preferences);
     if (mode === 'replace' && data.manifest?.sections) {
       const localCounts = window.AgendaLocalStore.backupSummary();
@@ -542,7 +540,6 @@
       }
     } finally { database.close(); }
   }
-  window.AgendaBackupSync={exportVoiceDiary,restoreVoiceDiary};
   async function applyRestore() {
     if (!pendingRestore) return;
     const data = pendingRestore, mode = document.querySelector('[name="backupMode"]:checked')?.value || 'replace';
