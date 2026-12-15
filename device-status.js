@@ -13,7 +13,7 @@
     const browser = /Edg\//.test(ua) ? 'Microsoft Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Google Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Navegador no identificado';
     const os = /Windows NT/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS/iPadOS' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'Sistema no identificado';
     const kind = /Android|iPhone|iPad|iPod/.test(ua) ? 'Teléfono' : /Windows|Macintosh|Linux/.test(ua) ? 'PC' : 'Dispositivo';
-    const rawModel = ua.match(/;\s*([^;()]+?)\s+Build\\//i)?.[1]?.trim() || '';
+    const rawModel = ua.match(/;\s*([^;()]+?)\s+Build\//i)?.[1]?.trim() || '';
     const platformModel = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : rawModel;
     const brand = /\bVIVO\b|^V[0-9]{4}[A-Z]?$/i.test(platformModel) ? 'VIVO' :
       /\bHONOR\b|^CRT-|^ELI-|^BVL-|^REA-|^NTN-/i.test(platformModel) ? 'HONOR' :
