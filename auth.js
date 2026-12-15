@@ -227,13 +227,14 @@
     const modules = await window.AgendaModulesSync?.reconcile?.(message => { say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronizando · ${message}`; }) || { synced: 0, errors: [] };
     if (window.AgendaPhotoLibrary?.syncCloud) {
       const result = await window.AgendaPhotoLibrary.syncCloud(progress => { const message = `Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`; say(message); const status = $('#dbStatus'); if (status) status.textContent = message; });
-      const summary = `Sincronización concluida · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${modules.errors.length + result.failures} errores.`;
-      say('Sincronización concluida'); window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
-      if (modules.errors.length) console.warn('Módulos con errores de sincronización:', modules.errors);
+      const totalErrors = modules.errors.length + result.failures;
+      const summary = totalErrors ? `Sincronización parcial · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${totalErrors} errores. ${modules.errors.join(' | ')}` : `Sincronización concluida · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · sin errores.`;
+      say(totalErrors ? 'Sincronización parcial: revisa los errores' : 'Sincronización concluida'); if (!totalErrors) window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      if (modules.errors.length) console.error('Módulos con errores de sincronización:', modules.errors);
     } else {
-      const summary = `Sincronización concluida · ${modules.synced} módulos actualizados · ${modules.errors.length} errores.`;
-      say('Sincronización concluida'); window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
-      if (modules.errors.length) console.warn('Módulos con errores de sincronización:', modules.errors);
+      const summary = modules.errors.length ? `Sincronización parcial · ${modules.synced} módulos actualizados · ${modules.errors.length} errores. ${modules.errors.join(' | ')}` : `Sincronización concluida · ${modules.synced} módulos actualizados · sin errores.`;
+      say(modules.errors.length ? 'Sincronización parcial: revisa los errores' : 'Sincronización concluida'); if (!modules.errors.length) window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      if (modules.errors.length) console.error('Módulos con errores de sincronización:', modules.errors);
     } }
   ['#authSyncBtn', '#settingsSyncBtn'].forEach(selector => {
     const button = $(selector);
