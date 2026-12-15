@@ -5,7 +5,6 @@
     { key: 'finance', label: 'Finanzas', export: () => window.AgendaFinance.backupExport(), restore: value => window.AgendaFinance.backupRestore(value, 'merge'), empty: value => !value.length },
     { key: 'contacts', label: 'Contactos', export: () => window.AgendaContacts.backupExport(), restore: value => window.AgendaContacts.backupRestore(value, 'merge'), empty: value => !value.contacts?.length && !value.files?.length },
     { key: 'vault', label: 'Bóveda cifrada', export: () => window.AgendaVault.backupExport(), restore: value => window.AgendaVault.backupRestore(value, 'merge'), empty: value => !value.records?.length && !value.meta },
-    { key: 'voice_diary', label: 'Notas de voz del Diario', export: () => window.AgendaBackupSync.exportVoiceDiary(), restore: value => window.AgendaBackupSync.restoreVoiceDiary(value, 'merge'), empty: value => !value.present || !(value.stores || []).some(store => store.rows?.length) },
     { key: 'settings', label: 'Configuración', export: async () => window.AgendaI18n?.preferences?.() || { theme: 'light', language: 'es' }, restore: async value => window.AgendaI18n?.setPreferences?.(value), empty: value => value?.theme === 'light' && value?.language === 'es' }
   ];
   const encoder = new TextEncoder();
@@ -74,7 +73,7 @@
     await uploadStagedBlobs();
     const hash = await digest(wireData);
     const payload = { format: 'agenda-module-v1', sha256: hash, data: wireData };
-    const body = JSON.stringify({ p_module: module, p_record_id: 'snapshot-v1', p_payload: payload, p_expected_version: version, p_deleted: false, p_device_id: localStorage.getItem('agenda-device-id') || 'browser' });
+    const body = JSON.stringify({ p_module: module, p_record_id: 'snapshot-v1', p_payload: payload, p_expected_version: version, p_deleted: false, p_device_id: `${localStorage.getItem('agenda-device-id') || 'browser'}::${/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'TELEFONO' : 'PC'}::${/Windows NT/i.test(navigator.userAgent) ? 'Windows' : /Android/i.test(navigator.userAgent) ? 'Android' : /iPhone|iPad|iPod/i.test(navigator.userAgent) ? 'iOS' : /Mac OS/i.test(navigator.userAgent) ? 'macOS' : /Linux/i.test(navigator.userAgent) ? 'Linux' : 'Otro'}` });
     if (encoder.encode(body).byteLength > MAX_PAYLOAD_BYTES) throw new Error('El contenido supera 7 MB; no se transfirió. Tus datos locales siguen intactos.');
     const result = await window.AgendaAuth.api('/rest/v1/rpc/agenda_apply_sync_record', { method: 'POST', body });
     const outcome = Array.isArray(result) ? result[0] : result;
