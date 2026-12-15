@@ -105,7 +105,8 @@
       const version = await writeCloud(module.key, localWire, Number(remote.version));
       return { synced: 1, skipped: 0, note: `${module.label}: enviado (v${version})` };
     }
-    const merge = confirm(`Hay cambios locales y remotos en ${module.label}. Aceptar combina ambos y conserva la copia local cuando un identificador ya existe. Cancelar ofrece conservar la nube sin modificar este módulo.`);
+    const mergeMessage = module.key === 'finance' ? 'Hay cambios locales y remotos en Finanzas. Aceptar combina los registros: la copia de la nube prevalece cuando un identificador ya existe y se agregan los registros que solo están en este dispositivo. Cancelar permite mantener la nube sin modificar Finanzas.' : `Hay cambios locales y remotos en ${module.label}. Aceptar combina ambos. Cancelar permite mantener la nube sin modificar este módulo.`;
+    const merge = confirm(mergeMessage);
     if (merge) {
       if (module.key === 'settings') {
         const useRemote = confirm('Configuración: Aceptar aplica tema/idioma remoto; Cancelar conserva la configuración local y la envía.');
