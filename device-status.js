@@ -12,8 +12,9 @@
     const ua = navigator.userAgent || '';
     const browser = /Edg\//.test(ua) ? 'Microsoft Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Google Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Navegador no identificado';
     const os = /Windows NT/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS/iPadOS' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'Sistema no identificado';
-    const kind = /Android|iPhone|iPad|iPod/.test(ua) ? 'Móvil o tableta' : /Windows|Macintosh|Linux/.test(ua) ? 'Computadora' : 'Dispositivo';
-    return { browser, os, kind };
+    const kind = /Android|iPhone|iPad|iPod/.test(ua) ? 'Teléfono' : /Windows|Macintosh|Linux/.test(ua) ? 'PC' : 'Dispositivo';
+    const model = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Equipo Android (modelo no expuesto por el navegador)' : /Windows NT/.test(ua) ? 'PC con Windows' : /Macintosh/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'PC con Linux' : 'Modelo no identificado';
+    return { browser, os, kind, model };
   };
   const line = (label,value) => { const row=document.createElement('div');row.className='device-info-line';const a=document.createElement('span'),b=document.createElement('span');a.textContent=label;b.textContent=value||'No disponible';row.append(a,b);return row; };
   const setDot = mode => { const dot=$('deviceStatusDot');dot.className='device-status-dot'+(mode==='offline'?' offline':mode==='error'?' error':''); };
@@ -26,7 +27,7 @@
     summary.textContent=account ? 'Sesión iniciada · verificando dispositivos sincronizados' : 'Este dispositivo · inicia sesión para consultar otros dispositivos';
     setDot(online?'online':'offline');
     details.replaceChildren();
-    details.append(line('Tipo',info.kind),line('Sistema operativo',info.os),line('Navegador',info.browser),line('Pantalla',screen.width+' × '+screen.height),line('Zona horaria',Intl.DateTimeFormat().resolvedOptions().timeZone),line('Idioma',navigator.language),line('Identificador local',deviceId),line('Cuenta',account?.email||'Sin sesión iniciada'));
+    details.append(line('Tipo de dispositivo',info.kind),line('Modelo o familia',info.model),line('Sistema operativo',info.os),line('Navegador',info.browser),line('Pantalla física',screen.width+' × '+screen.height),line('Área visible',window.innerWidth+' × '+window.innerHeight),line('Orientación',screen.orientation?.type||'No disponible'),line('Zona horaria',Intl.DateTimeFormat().resolvedOptions().timeZone),line('Idioma',navigator.language),line('Conexión',navigator.connection?.effectiveType||'No informada por el navegador'),line('Memoria aproximada',navigator.deviceMemory?navigator.deviceMemory+' GB':'No informada'),line('Núcleos disponibles',navigator.hardwareConcurrency||'No informados'),line('Identificador local',deviceId),line('Cuenta',account?.email||'Sin sesión iniciada'));
     const localSeen=localStorage.getItem('agenda-device-last-sync');
     details.append(line('Última sincronización en este dispositivo',localSeen?new Date(localSeen).toLocaleString():'Aún no registrada'));
     if (!account || !online) {
@@ -37,20 +38,21 @@
       const byDevice=new Map();
       for(const record of records||[]) {
         if(!record.device_id) continue;
-        const current=byDevice.get(record.device_id)||{id:record.device_id,last:record.updated_at,modules:new Set()};
+        const parts=String(record.device_id).split('::'), id=parts[0], kind=parts[1]||'No identificado', osName=parts[2]||'No identificado';
+        const current=byDevice.get(id)||{id,last:record.updated_at,kind,os:osName,modules:new Set()};
         if(record.updated_at && (!current.last || record.updated_at>current.last)) current.last=record.updated_at;
         if(record.module) current.modules.add(record.module);
-        byDevice.set(record.device_id,current);
+        if(parts[1]) current.kind=kind; if(parts[2]) current.os=osName; byDevice.set(id,current);
       }
       const list=document.createElement('div');list.className='device-list';
       const devices=[...byDevice.entries()].sort((a,b)=>(b[1].last||'').localeCompare(a[1].last||''));
       if(!devices.some(([id])=>id===deviceId)) {
-        const item=document.createElement('div');item.className='device-item';const strong=document.createElement('strong');strong.textContent='Este dispositivo · pendiente de sincronización';const small=document.createElement('small');small.textContent=info.kind+' · '+info.os+' · '+info.browser+' · ID '+deviceId.slice(0,12);item.append(strong,small);list.append(item);
+        const item=document.createElement('div');item.className='device-item';const strong=document.createElement('strong');strong.textContent='Este dispositivo · pendiente de sincronización';const small=document.createElement('small');small.textContent=info.kind+' · '+info.model+' · '+info.os+' · '+info.browser+' · ID '+deviceId.slice(0,12);item.append(strong,small);list.append(item);
       }
       for(const [id,data] of devices) {
         const item=document.createElement('div');item.className='device-item';
         const strong=document.createElement('strong');strong.textContent=(id===deviceId?'Este dispositivo':'Dispositivo registrado')+' · '+id.slice(0,12);
-        const small=document.createElement('small');small.textContent='Última actividad: '+(data.last?new Date(data.last).toLocaleString():'Sin fecha')+' · Módulos: '+(data.modules.size?[...data.modules].join(', '):'No identificados');
+        const small=document.createElement('small');small.textContent=(data.kind==='No identificado'?'Tipo no identificado':data.kind)+' · '+data.os+' · Última actividad: '+(data.last?new Date(data.last).toLocaleString():'Sin fecha')+' · Módulos: '+(data.modules.size?[...data.modules].join(', '):'No identificados');
         item.append(strong,small);list.append(item);
       }
       const heading=document.createElement('div');heading.className='device-info-line';const label=document.createElement('span');label.textContent='Dispositivos registrados';const value=document.createElement('strong');value.textContent=String(devices.length+(devices.some(([id])=>id===deviceId)?0:1));heading.append(label,value);details.append(heading,list);
