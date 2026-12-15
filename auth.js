@@ -228,11 +228,11 @@
     if (window.AgendaPhotoLibrary?.syncCloud) {
       const result = await window.AgendaPhotoLibrary.syncCloud(progress => { const message = `Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`; say(message); const status = $('#dbStatus'); if (status) status.textContent = message; });
       const summary = `Sincronización concluida · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${modules.errors.length + result.failures} errores.`;
-      say('Sincronización concluida'); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      say('Sincronización concluida'); window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
       if (modules.errors.length) console.warn('Módulos con errores de sincronización:', modules.errors);
     } else {
       const summary = `Sincronización concluida · ${modules.synced} módulos actualizados · ${modules.errors.length} errores.`;
-      say('Sincronización concluida'); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      say('Sincronización concluida'); window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
       if (modules.errors.length) console.warn('Módulos con errores de sincronización:', modules.errors);
     } }
   ['#authSyncBtn', '#settingsSyncBtn'].forEach(selector => {
@@ -244,7 +244,7 @@
     if (typeof window.AgendaModulesSync?.reconcileFinance !== 'function') throw new Error('El módulo financiero todavía está cargando. Vuelve a intentarlo en unos segundos.');
     const result = await window.AgendaModulesSync.reconcileFinance(message => { say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronizando · ${message}`; });
     const summary = `Finanzas sincronizadas · ${result.synced ? 'copia local y remota combinadas' : 'ya estaban actualizadas'}.`;
-    say(summary); const status = $('#dbStatus'); if (status) status.textContent = summary;
+    say(summary); window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
   });
   $('#authLogoutBtn').onclick = event => run(event.currentTarget, 'Cerrando sesión…', async () => {
     if (session?.access_token) await request('/auth/v1/logout', { method: 'POST' }, { authenticated: true });
