@@ -228,11 +228,15 @@
     if (window.AgendaPhotoLibrary?.syncCloud) {
       const result = await window.AgendaPhotoLibrary.syncCloud(progress => { const message = `Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`; say(message); const status = $('#dbStatus'); if (status) status.textContent = message; });
       const totalErrors = modules.errors.length + result.failures;
-      const summary = totalErrors ? `Sincronización parcial · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${totalErrors} errores. ${modules.errors.join(' | ')}` : `Sincronización concluida · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · sin errores.`;
+      const orphanCount = window.AgendaFinance?.listOrphanDebtPayments?.().length || 0;
+      const orphanNote = orphanCount ? ` · ${orphanCount} abono(s) requieren asociación; revisa Finanzas → Deudas` : '';
+      const summary = totalErrors ? `Sincronización parcial · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${totalErrors} errores. ${modules.errors.join(' | ')}${orphanNote}` : `Sincronización concluida · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · sin errores.${orphanNote}`;
       say(totalErrors ? 'Sincronización parcial: revisa los errores' : 'Sincronización concluida'); if (!totalErrors) window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
       if (modules.errors.length) console.error('Módulos con errores de sincronización:', modules.errors);
     } else {
-      const summary = modules.errors.length ? `Sincronización parcial · ${modules.synced} módulos actualizados · ${modules.errors.length} errores. ${modules.errors.join(' | ')}` : `Sincronización concluida · ${modules.synced} módulos actualizados · sin errores.`;
+      const orphanCount = window.AgendaFinance?.listOrphanDebtPayments?.().length || 0;
+      const orphanNote = orphanCount ? ` · ${orphanCount} abono(s) requieren asociación; revisa Finanzas → Deudas` : '';
+      const summary = modules.errors.length ? `Sincronización parcial · ${modules.synced} módulos actualizados · ${modules.errors.length} errores. ${modules.errors.join(' | ')}${orphanNote}` : `Sincronización concluida · ${modules.synced} módulos actualizados · sin errores.${orphanNote}`;
       say(modules.errors.length ? 'Sincronización parcial: revisa los errores' : 'Sincronización concluida'); if (!modules.errors.length) window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
       if (modules.errors.length) console.error('Módulos con errores de sincronización:', modules.errors);
     } }
@@ -244,7 +248,9 @@
   if (financeSyncButton) financeSyncButton.onclick = event => run(event.currentTarget, 'Sincronizando Finanzas…', async () => {
     if (typeof window.AgendaModulesSync?.reconcileFinance !== 'function') throw new Error('El módulo financiero todavía está cargando. Vuelve a intentarlo en unos segundos.');
     const result = await window.AgendaModulesSync.reconcileFinance(message => { say(message); const status = $('#dbStatus'); if (status) status.textContent = `Sincronizando · ${message}`; });
-    const summary = `Finanzas sincronizadas · ${result.synced ? 'copia local y remota combinadas' : 'ya estaban actualizadas'}.`;
+    const orphanCount = window.AgendaFinance?.listOrphanDebtPayments?.().length || 0;
+    const orphanNote = orphanCount ? ` Quedaron ${orphanCount} abono(s) sin deuda asociada; revisa Finanzas → Deudas.` : '';
+    const summary = `Finanzas sincronizadas · ${result.synced ? 'copia local y remota combinadas' : 'ya estaban actualizadas'}.${orphanNote}`;
     say(summary); window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
   });
   $('#authLogoutBtn').onclick = event => run(event.currentTarget, 'Cerrando sesión…', async () => {
