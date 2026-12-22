@@ -69,6 +69,8 @@
     const rows = await window.AgendaAuth.api(`/rest/v1/agenda_sync_records?${query}`);
     return rows[0] || null;
   }
+  const moduleBaselineKey=(userId,module)=>`agenda-sync-module-baseline-v1:${userId}:${module}`;
+  const saveModuleBaseline=(userId,module,hash)=>localStorage.setItem(moduleBaselineKey(userId,module),hash);
   async function writeCloud(module, wireData, version) {
     await uploadStagedBlobs();
     const hash = await digest(wireData);
@@ -89,21 +91,38 @@
     let remote = await readCloud(module.key);
     if (!remote) {
       const version = await writeCloud(module.key, localWire, 0);
+      saveModuleBaseline(window.AgendaAuth.account.userId,module.key,localHash);
       return { synced: 1, skipped: 0, note: `${module.label}: enviado (v${version})` };
     }
     if (remote.deleted_at || remote.payload?.format !== 'agenda-module-v1') throw new Error('El formato remoto no es compatible; los datos locales se conservaron.');
-    if (remote.payload.sha256 === localHash) return { synced: 0, skipped: 1, note: `${module.label}: actualizado` };
+    const remoteHash=remote.payload.sha256,userId=window.AgendaAuth.account.userId,baseline=localStorage.getItem(moduleBaselineKey(userId,module.key));
+    if (remoteHash === localHash) { saveModuleBaseline(userId,module.key,localHash); return { synced: 0, skipped: 1, note: `${module.label}: actualizado` }; }
     const remoteValue = await decode(remote.payload.data);
     const remoteEmpty = module.empty(remoteValue);
     if (localEmpty && !remoteEmpty) {
       if (module.key === 'settings') await module.restore(remoteValue);
       else await module.restore(remoteValue);
+      saveModuleBaseline(userId,module.key,remoteHash);
       progress(`${module.label}: recuperado`);
       return { synced: 1, skipped: 0, note: `${module.label}: recuperado` };
     }
     if (remoteEmpty && !localEmpty) {
       const version = await writeCloud(module.key, localWire, Number(remote.version));
+      saveModuleBaseline(userId,module.key,localHash);
       return { synced: 1, skipped: 0, note: `${module.label}: enviado (v${version})` };
+    }
+    if (module.key === 'finance' && baseline && localHash === baseline && remoteHash !== baseline) {
+      await module.restore(remoteValue,'merge');
+      const pulled = await module.export(), pulledWire = await encode(pulled), pulledHash = await digest(pulledWire);
+      if (pulledHash !== remoteHash) await writeCloud(module.key,pulledWire,Number(remote.version));
+      saveModuleBaseline(userId,module.key,pulledHash);
+      progress(`${module.label}: cambios remotos aplicados`);
+      return { synced: 1, skipped: 0, note: `${module.label}: cambios remotos aplicados` };
+    }
+    if (module.key === 'finance' && baseline && remoteHash === baseline && localHash !== baseline) {
+      const version = await writeCloud(module.key,localWire,Number(remote.version));
+      saveModuleBaseline(userId,module.key,localHash);
+      return { synced: 1, skipped: 0, note: `${module.label}: cambios locales enviados (v${version})` };
     }
     const mergeMessage = module.key === 'finance' ? 'Hay cambios locales y remotos en Finanzas. Aceptar combina los registros: la copia de la nube prevalece cuando un identificador ya existe y se agregan los registros que solo están en este dispositivo. Cancelar permite mantener la nube sin modificar Finanzas.' : `Hay cambios locales y remotos en ${module.label}. Aceptar combina ambos. Cancelar permite mantener la nube sin modificar este módulo.`;
     const merge = confirm(mergeMessage);
@@ -117,13 +136,11 @@
       const merged = await module.export();
       const mergedWire = await encode(merged);
       const version = await writeCloud(module.key, mergedWire, Number(remote.version));
+      saveModuleBaseline(userId,module.key,await digest(mergedWire));
       progress(`${module.label}: combinado`);
       return { synced: 1, skipped: 0, note: `${module.label}: combinado (v${version})` };
     }
-    const replaceRemote = confirm(`¿Enviar la copia local de ${module.label} y sustituir la versión remota? La copia remota anterior se reemplazará.`);
-    if (!replaceRemote) return { synced: 0, skipped: 1, note: `${module.label}: sin cambios` };
-    const version = await writeCloud(module.key, localWire, Number(remote.version));
-    return { synced: 1, skipped: 0, note: `${module.label}: enviado (v${version})` };
+    return { synced: 0, skipped: 1, note: `${module.label}: conflicto conservado sin sobrescribir` };
   }
   async function reconcile(onProgress = () => {}) {
     if (!window.AgendaAuth?.account) throw new Error('Inicia sesión para sincronizar.');
