@@ -163,6 +163,7 @@
 .finance-orphan-payment form label{flex:1 1 150px;min-width:0}
 .finance-orphan-payment form select{width:100%;min-width:0}
 .finance-orphan-payment form button{white-space:nowrap}
+.finance-orphan-payment>.finance-delete{width:auto;height:auto;justify-self:start;padding:7px 10px;border:1px solid #e3c6bc;border-radius:7px;color:#9c3131;background:#fff;font-size:11px}
 @media(max-width:600px){.finance-orphan-payment{grid-template-columns:1fr;gap:8px}}
 
 /* Reporte PDF de adeudos mensuales */

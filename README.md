@@ -6,7 +6,7 @@ Aplicación web progresiva (PWA) de uso personal. El sitio se publica como conte
 
 - **Calendario y actividades:** calendario mensual, actividades con hora inicial/final, recurrencias con fecha límite, finalización, confirmación de borrado y excepciones por ocurrencia.
 - **Diario:** notas escritas locales y notas de voz con audio/transcripción cuando el navegador lo admite. La transcripción local depende de la disponibilidad de `SpeechRecognition.processLocally` y paquetes de idioma del navegador.
-- **Finanzas:** movimientos, deudas, abonos como registros separados, saldos, ahorros, presupuestos, reportes y recordatorios de pago almacenados localmente. La pestaña de Recordatorios de pago fue retirada de la navegación; el tipo de registro y su soporte de almacenamiento/respaldo permanecen por compatibilidad con datos existentes.
+- **Finanzas:** movimientos, deudas, abonos como registros separados, saldos, ahorros, presupuestos, reportes y recordatorios de pago almacenados localmente. La pestaña de Recordatorios de pago fue retirada de la navegación; el tipo de registro y su soporte de almacenamiento/respaldo permanecen por compatibilidad con datos existentes. Los abonos huérfanos se pueden asociar o eliminar individualmente y la eliminación queda marcada para sincronización.
 - **Contactos:** agenda propia en IndexedDB; no importa ni modifica la agenda nativa del teléfono.
 - **Bóveda:** IndexedDB y Web Crypto (AES-GCM, PBKDF2-SHA-256); el PIN no se guarda en texto plano.
 - **Imágenes:** incorporación manual mediante “Elegir fotos”; originales y miniaturas en IndexedDB, búsqueda por nombre, favoritas, paginación de 60, visor, zoom y eliminación individual.
