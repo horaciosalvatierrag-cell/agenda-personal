@@ -16,9 +16,10 @@ body{color:var(--ink);background:radial-gradient(ellipse at 82% 0,#eadbd0 0,tran
 .home-hero{background:linear-gradient(120deg,#382219 0%,#65432f 48%,#a77755 100%)!important;color:#fff!important}
 .home-hero :is(h2,p,span){color:inherit}
 .home-module-card{border-color:var(--line)!important;background:linear-gradient(155deg,#fffdfb,#f7f0ea)!important;color:var(--ink)!important}
+.home-module-card :is(strong,small,em){color:#000!important}
 .home-module-card:hover{background:linear-gradient(145deg,#f6ece4,#ead8c9)!important;box-shadow:0 8px 22px #4b2e2018!important}
 .home-module-icon{color:#80513b!important;background:#f0e3d9!important}
-.home-module-future{background:#f5f0ec!important}
+.home-module-future{background:#f5f0ec!important;opacity:1!important}
 .new-btn,.save-btn,.sync-btn,.auth-btn:not(.auth-github-btn),.finance-form>.save-btn,.finance-payment-form .save-btn,.finance-savings-form .save-btn{
   color:#fff!important;background:linear-gradient(120deg,#80513b,#4b2e20)!important;border-color:transparent!important;
   box-shadow:0 4px 12px #4b2e2024!important
