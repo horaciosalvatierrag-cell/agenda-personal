@@ -4,6 +4,7 @@
   const MODULES = [
     { key: 'finance', label: 'Finanzas', export: () => window.AgendaFinance.backupExport(), restore: value => window.AgendaFinance.backupRestore(value, 'merge'), empty: value => !value.length },
     { key: 'contacts', label: 'Contactos', export: () => window.AgendaContacts.backupExport(), restore: value => window.AgendaContacts.backupRestore(value, 'merge'), empty: value => !value.contacts?.length && !value.files?.length },
+    { key: 'health', label: 'Expediente médico', export: () => window.AgendaHealth.backupExport(), restore: value => window.AgendaHealth.backupRestore(value, 'merge'), empty: value => !value.records?.length && !value.tombstones?.length },
     { key: 'vault', label: 'Bóveda cifrada', export: () => window.AgendaVault.backupExport(), restore: value => window.AgendaVault.backupRestore(value, 'merge'), empty: value => !value.records?.length && !value.meta },
     { key: 'settings', label: 'Configuración', export: async () => window.AgendaI18n?.preferences?.() || { theme: 'light', language: 'es' }, restore: async value => window.AgendaI18n?.setPreferences?.(value), empty: value => value?.theme === 'light' && value?.language === 'es' }
   ];
@@ -41,7 +42,7 @@
     if (value.__agendaType === 'CloudBlob') {
       const response = await window.AgendaAuth.workerFetch(`/v1/files/${value.sha256}`);
       const blob = await response.blob();
-      if (blob.size !== Number(value.size) || await hashBlob(blob) !== value.sha256) throw new Error('Un archivo de Contactos o Diario no pasó la verificación SHA-256.');
+      if (blob.size !== Number(value.size) || await hashBlob(blob) !== value.sha256) throw new Error('Un archivo privado no pasó la verificación SHA-256.');
       return new Blob([blob], { type: value.type || blob.type || '' });
     }
     if (value.__agendaType === 'Uint8Array') return base64ToBytes(value.data);

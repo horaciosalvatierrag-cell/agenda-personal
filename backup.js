@@ -99,14 +99,14 @@
   }
 
   async function collectLocalData() {
-    const modules = [window.AgendaLocalStore, window.AgendaFinance, window.AgendaContacts, window.AgendaPhotoLibrary, window.AgendaVault];
+    const modules = [window.AgendaLocalStore, window.AgendaFinance, window.AgendaContacts, window.AgendaPhotoLibrary, window.AgendaVault, window.AgendaHealth];
     if (modules.some(module => !module)) throw new Error('No están listos todos los almacenes locales. Recarga Agenda e inténtalo de nuevo.');
-    const [sqlite, finance, contacts, photos, vault] = await Promise.all([
+    const [sqlite, finance, contacts, photos, vault, health] = await Promise.all([
       window.AgendaLocalStore.backupExport(), window.AgendaFinance.backupExport(), window.AgendaContacts.backupExport(),
-      window.AgendaPhotoLibrary.backupExport(), window.AgendaVault.backupExport()
+      window.AgendaPhotoLibrary.backupExport(), window.AgendaVault.backupExport(), window.AgendaHealth.backupExport()
     ]);
     return {
-      sqlite: asBytes(sqlite), finance, contacts, photos, vault,
+      sqlite: asBytes(sqlite), finance, contacts, photos, vault, health,
       settings: { preferences: window.AgendaI18n?.preferences?.() || { theme: 'light', language: 'es' } },
       counts: window.AgendaLocalStore.backupSummary()
     };
@@ -146,7 +146,7 @@
         activities: data.counts.activities, diaryNotes: data.counts.diaryNotes,
         finance: data.finance.length, contacts: data.contacts.contacts.length,
         photos: data.photos.photos.length, originals: data.photos.originals.length,
-        thumbnails: data.photos.thumbnails.length, vaultRecords: data.vault.records.length,
+        thumbnails: data.photos.thumbnails.length, vaultRecords: data.vault.records.length, healthRecords: data.health.records.length, healthFiles: data.health.files.length, healthTombstones: (data.health.tombstones || []).length,
       }
     };
     const addJson = (logicalName, value) => {
@@ -185,6 +185,7 @@
     for (const file of data.contacts.files) blobs.push({ id: `contact-${file.id}`, blob: file.blob });
     addJson('contacts/data.json', detach(contacts));
     addJson('photos/library.json', detach(data.photos));
+    addJson('health/records.json', detach(data.health));
     addJson('vault/encrypted.json', detach(data.vault));
     addJson('diary/voice.json', detach(data.voice));
     addJson('settings/preferences.json', detach(data.settings));
@@ -227,10 +228,12 @@
       vaultRecords: data.vault?.records?.length,
       voiceDiaryRecords: (data.voice?.stores || []).reduce((total, store) => total + (store.rows?.length || 0), 0)
     };
+    if (sections.healthRecords !== undefined) { actual.healthRecords = data.health?.records?.length; actual.healthFiles = data.health?.files?.length; actual.healthTombstones = (data.health?.tombstones || []).length; }
     for (const [key, count] of Object.entries(actual)) {
       if (!Number.isInteger(sections[key]) || sections[key] !== count) throw new Error(`El recuento de ${key} no coincide con el manifiesto.`);
     }
     if (!Array.isArray(data.contacts?.files) || !Array.isArray(data.photos?.photos) || !Array.isArray(data.photos?.originals) || !Array.isArray(data.photos?.thumbnails) || !Array.isArray(data.vault?.records) || !data.voice?.name) throw new Error('El respaldo está incompleto.');
+    if (data.health && (!Array.isArray(data.health.records) || !Array.isArray(data.health.files || []))) throw new Error('La sección del expediente médico del respaldo está incompleta.');
     return actual;
   }
 
@@ -238,6 +241,7 @@
     const estimate = await storageDiagnostics(false);
     const incomingBytes = (data.sqlite?.byteLength || 0)
       + (data.contacts?.files || []).reduce((sum, item) => sum + (item.blob?.size || 0), 0)
+      + (data.health?.files || []).reduce((sum, item) => sum + (item.blob?.size || 0), 0)
       + ['originals', 'thumbnails', 'pending'].reduce((sum, name) => sum + (data.photos?.[name] || []).reduce((part, row) => part + (row.blob?.size || 0), 0), 0);
     const available = estimate.availableStorage;
     if (available == null) return;
@@ -335,6 +339,7 @@
       if (writable === false) return finish('Creación cancelada.');
       showProgress('Leyendo almacenes locales…');
       await window.AgendaPhotoLibrary.open();
+      await window.AgendaHealth.open();
       const data = await collectLocalData(), pkg = makePackage(data);
       validatePackageData(data, pkg.manifest);
       const estimatedBytes = pkg.files.reduce((sum, item) => sum + (item.value.size ?? item.value.byteLength), 0);
@@ -438,6 +443,7 @@
       finance: attach(dataFiles.get('finance/records.json')),
       contacts: attach(dataFiles.get('contacts/data.json')),
       photos: attach(dataFiles.get('photos/library.json')),
+      health: dataFiles.has('health/records.json') ? attach(dataFiles.get('health/records.json')) : undefined,
       vault: attach(dataFiles.get('vault/encrypted.json')),
       voice: attach(dataFiles.get('diary/voice.json')),
       settings: attach(dataFiles.get('settings/preferences.json'))
@@ -477,13 +483,15 @@
     checkCancelled();
     const vaultResult = await window.AgendaVault.backupRestore(data.vault, mode);
     checkCancelled();
+    const healthResult = data.health ? await window.AgendaHealth.backupRestore(data.health, mode) : null;
+    checkCancelled();
     if (mode === 'replace') window.AgendaI18n?.setPreferences?.(data.settings?.preferences);
     if (mode === 'replace' && data.manifest?.sections) {
       const localCounts = window.AgendaLocalStore.backupSummary();
       const expected = data.manifest.sections;
       if (sqliteResult.activities !== expected.activities || localCounts.diaryNotes !== expected.diaryNotes
         || financeResult.count !== expected.finance || contactsResult.count !== expected.contacts
-        || photosResult.photos !== expected.photos || vaultResult.count !== expected.vaultRecords) {
+        || photosResult.photos !== expected.photos || vaultResult.count !== expected.vaultRecords || (expected.healthRecords !== undefined && (healthResult?.count !== expected.healthRecords || healthResult?.files !== expected.healthFiles || healthResult?.tombstones !== expected.healthTombstones))) {
         throw new Error('La verificación posterior detectó un recuento distinto al respaldo. Se iniciará la recuperación del estado anterior.');
       }
       const photoRows = await window.AgendaPhotoLibrary.backupExport();
