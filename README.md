@@ -27,6 +27,8 @@ Se inicia al pulsar **Sincronizar ahora** (o **Sincronizar solo Finanzas**) en c
 
 La sesión de Supabase se conserva en `localStorage` para renovar acceso en el dispositivo. Esto facilita el acceso persistente, pero no equivale a una cookie `HttpOnly`; protege el dispositivo y evita extensiones/scripts de origen no confiables. La contraseña no se escribe en el repositorio.
 
+Debajo del estado de dispositivos se muestran accesos a las páginas oficiales de uso/facturación de Supabase, Cloudflare y GitHub. Los cargos reales requieren iniciar sesión en cada proveedor; no se guardan tokens administrativos en la PWA ni se presentan estimaciones como facturación.
+
 **Los respaldos y la sincronización son dos funciones distintas:** el respaldo cifrado es un archivo portable que el usuario mueve manualmente; la sincronización manual utiliza Supabase y R2.
 
 ## Capacidad y límites conocidos
