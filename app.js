@@ -41,7 +41,7 @@
     const completedOnLoad=completePastActivities(true);lastAutoCompletionDate=iso(new Date());render();if(completedOnLoad)persist();setInterval(checkReminders,30000);checkReminders();setInterval(runAutomaticCompletion,30000);runAutomaticCompletion();
     window.AgendaSync={reconcile:reconcileCloud,pull:applyCloudSnapshot};
     window.addEventListener('agenda-auth-state',()=>{});
-    if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    if('serviceWorker' in navigator){const hadController=!!navigator.serviceWorker.controller;let refreshing=false;const checkAppUpdate=()=>navigator.serviceWorker.getRegistration().then(registration=>registration?.update()).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!refreshing){refreshing=true;if(view==='diary')flushDiary();window.setTimeout(()=>location.reload(),1200);}});navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(registration=>registration.update().catch(()=>{})).catch(()=>{});document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAppUpdate();});}
   }
   function migrateActivitySchema(database){
     const columns=rowsFrom(database,'PRAGMA table_info(activities)')||[],names=new Set(columns.map(column=>column[1]));
