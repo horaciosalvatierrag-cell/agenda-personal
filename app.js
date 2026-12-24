@@ -40,7 +40,7 @@
       getProfile:()=>rows('SELECT birth_date,target_age,updated_at FROM life_profile WHERE id=1')[0]||{birth_date:'',target_age:85},
       saveProfile:(birthDate,targetAge)=>{
         if(!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)||!Number.isInteger(targetAge)||targetAge<18||targetAge>120)throw new Error('Revisa la fecha de nacimiento y la edad objetivo (18 a 120 años).');
-        const birth=new Date(birthDate+'T12:00:00');if(Number.isNaN(birth.getTime())||birthDate>new Date().toISOString().slice(0,10))throw new Error('La fecha de nacimiento no puede estar en el futuro.');
+        const birth=new Date(birthDate+'T12:00:00');if(Number.isNaN(birth.getTime())||birthDate>iso(new Date()))throw new Error('La fecha de nacimiento no puede estar en el futuro.');
         sql('INSERT INTO life_profile(id,birth_date,target_age,updated_at) VALUES(1,?,?,CURRENT_TIMESTAMP) ON CONFLICT(id) DO UPDATE SET birth_date=excluded.birth_date,target_age=excluded.target_age,updated_at=CURRENT_TIMESTAMP',[birthDate,targetAge]);persist();return true;
       },
       getGoals:()=>rows("SELECT id,title,target_date,notes,completed,created_at,completed_at FROM life_goals ORDER BY completed ASC,CASE WHEN target_date='' THEN 1 ELSE 0 END,target_date ASC,created_at DESC"),
