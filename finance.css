@@ -181,3 +181,18 @@
 .finance-card-total span{font-size:12px;font-weight:800;letter-spacing:.045em}
 .finance-card-total strong{font-size:clamp(22px,3vw,30px);font-weight:900;line-height:1.15;color:#c62828;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:480px){.finance-card-total{align-items:flex-start;flex-direction:column;gap:6px}.finance-card-total strong{font-size:26px}}
+
+/* Control mensual de domiciliaciones */
+.finance-card-plan-help{margin:0 0 14px;color:var(--muted,#756b64);font-size:13px;line-height:1.5}
+.finance-card-plan-list{margin-top:18px}
+.finance-card-plan-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 2px;border-bottom:1px solid var(--line,#e7e0da);font-size:13px}
+.finance-card-plan-heading span{color:var(--muted,#756b64);font-size:12px}
+.finance-card-plan-row{display:flex;align-items:center;gap:12px;padding:13px 8px;border-bottom:1px solid var(--line,#e7e0da);cursor:pointer}
+.finance-card-plan-row>input[type=checkbox]{width:20px;height:20px;flex:0 0 20px;accent-color:#27834a;cursor:pointer}
+.finance-card-plan-name{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.finance-card-plan-name strong{font-size:13px}
+.finance-card-plan-name small{font-size:11px;color:var(--muted,#756b64)}
+.finance-card-plan-row>b{font-size:13px;white-space:nowrap}
+.finance-card-plan-row.is-paid{background:#f0f8f1}
+.finance-card-plan-row.is-paid .finance-card-plan-name strong{text-decoration:line-through;color:#46734e}
+@media(max-width:520px){.finance-card-plan-row{gap:8px;padding:12px 4px}.finance-card-plan-name small{font-size:10px}.finance-card-plan-row>b{font-size:12px}}
