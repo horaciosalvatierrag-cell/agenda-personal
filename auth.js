@@ -229,18 +229,20 @@
       const result = await window.AgendaPhotoLibrary.syncCloud(progress => { const message = `Imágenes · ${progress.uploaded} enviadas · ${progress.downloaded} recuperadas · ${progress.failures} con error…`; say(message); const status = $('#dbStatus'); if (status) status.textContent = message; });
       const totalErrors = modules.errors.length + result.failures;
       const orphanCount = window.AgendaFinance?.listOrphanDebtPayments?.().length || 0;
-      const orphanNote = orphanCount ? ` · ${orphanCount} abono(s) requieren asociación; revisa Finanzas → Deudas` : '';
+      const orphanNote = orphanCount ? ` · REVISIÓN PENDIENTE: ${orphanCount} abono(s) sin deuda asociada; revisa Finanzas → Deudas` : '';
       const moduleDetails = modules.modules?.length ? ` · ${modules.modules.join(' · ')}` : '';
       const imageErrorNote = result.failureDetails?.length ? ` · Detalle de imágenes: ${result.failureDetails.slice(0, 3).join(' | ')}` : '';
-      const summary = totalErrors ? `Sincronización parcial · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${totalErrors} errores. ${modules.errors.join(' | ')}${imageErrorNote}${moduleDetails}${orphanNote}` : `Sincronización concluida · ${modules.synced} módulos actualizados · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · sin errores${moduleDetails}.${orphanNote}`;
-      say(totalErrors ? 'Sincronización parcial: revisa los errores' : 'Sincronización concluida'); if (!totalErrors) window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      const moduleCountLabel = `${modules.synced} módulo${modules.synced===1?'':'s'} actualizado${modules.synced===1?'':'s'}`;
+      const summary = totalErrors ? `Sincronización parcial · ${moduleCountLabel} · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · ${totalErrors} errores. ${modules.errors.join(' | ')}${imageErrorNote}${moduleDetails}${orphanNote}` : orphanCount ? `Sincronización requiere revisión · ${moduleCountLabel} · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · sin errores técnicos${moduleDetails}.${orphanNote}` : `Sincronización concluida · ${moduleCountLabel} · Imágenes: ${result.uploaded} enviadas y ${result.downloaded} recuperadas · sin errores${moduleDetails}.`;
+      say(totalErrors ? 'Sincronización parcial: revisa los errores' : orphanCount ? 'Sincronización requiere revisión: hay abonos sin deuda' : 'Sincronización concluida'); if (!totalErrors && !orphanCount) window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
       if (modules.errors.length) console.error('Módulos con errores de sincronización:', modules.errors);
     } else {
       const orphanCount = window.AgendaFinance?.listOrphanDebtPayments?.().length || 0;
-      const orphanNote = orphanCount ? ` · ${orphanCount} abono(s) requieren asociación; revisa Finanzas → Deudas` : '';
+      const orphanNote = orphanCount ? ` · REVISIÓN PENDIENTE: ${orphanCount} abono(s) sin deuda asociada; revisa Finanzas → Deudas` : '';
       const moduleDetails = modules.modules?.length ? ` · ${modules.modules.join(' · ')}` : '';
-      const summary = modules.errors.length ? `Sincronización parcial · ${modules.synced} módulos actualizados · ${modules.errors.length} errores. ${modules.errors.join(' | ')}${moduleDetails}${orphanNote}` : `Sincronización concluida · ${modules.synced} módulos actualizados · sin errores${moduleDetails}.${orphanNote}`;
-      say(modules.errors.length ? 'Sincronización parcial: revisa los errores' : 'Sincronización concluida'); if (!modules.errors.length) window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
+      const moduleCountLabel = `${modules.synced} módulo${modules.synced===1?'':'s'} actualizado${modules.synced===1?'':'s'}`;
+      const summary = modules.errors.length ? `Sincronización parcial · ${moduleCountLabel} · ${modules.errors.length} errores. ${modules.errors.join(' | ')}${moduleDetails}${orphanNote}` : orphanCount ? `Sincronización requiere revisión · ${moduleCountLabel} · sin errores técnicos${moduleDetails}.${orphanNote}` : `Sincronización concluida · ${moduleCountLabel} · sin errores${moduleDetails}.`;
+      say(modules.errors.length ? 'Sincronización parcial: revisa los errores' : orphanCount ? 'Sincronización requiere revisión: hay abonos sin deuda' : 'Sincronización concluida'); if (!modules.errors.length && !orphanCount) window.AgendaDeviceStatus?.markSynced?.(); const status = $('#dbStatus'); if (status) status.textContent = summary;
       if (modules.errors.length) console.error('Módulos con errores de sincronización:', modules.errors);
     } }
   ['#authSyncBtn', '#settingsSyncBtn'].forEach(selector => {
