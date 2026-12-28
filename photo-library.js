@@ -474,7 +474,7 @@
             downloaded++;
             original = remoteOriginal; thumbnail = remoteThumbnail;
           }
-          if (!original || !thumbnail) { skipped++; if (!previous || previous.deleted_at) { failures++; noteFailure(photo.name, new Error('Falta el original o la miniatura local y no existe una copia remota recuperable.')); } else continue; }
+          if (!original || !thumbnail) { skipped++; if (!previous || previous.deleted_at) throw new Error('Falta el original o la miniatura local y no existe una copia remota recuperable.'); continue; }
           const originalHash = await hashBlob(original), thumbnailHash = await hashBlob(thumbnail);
           if (originalHash !== photo.id.toLowerCase()) throw new Error(`La huella del original no coincide (${photo.name}).`);
           const payload = { id: photo.id, name: photo.name, mime: original.type || photo.mime || 'image/jpeg', size: original.size, lastModified: Number(photo.lastModified) || 0, width: Number(photo.width) || 0, height: Number(photo.height) || 0, favorite: photo.favorite === true, originalSha256: originalHash, thumbnailSha256: thumbnailHash, thumbnailMime: thumbnail.type || photo.thumbnailMime || 'image/webp' };
