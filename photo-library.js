@@ -407,6 +407,37 @@
     return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
   }
 
+  async function restoreCloudAssets(meta, original, thumbnail) {
+    const database = await open();
+    return new Promise((resolve, reject) => {
+      const transaction = database.transaction(['photos', 'originals', 'thumbnails', 'pending'], 'readwrite');
+      const photos = transaction.objectStore('photos');
+      const request = photos.get(meta.id);
+      request.onsuccess = () => {
+        const current = request.result || {};
+        const favorite = current.favorite === true || meta.favorite === true;
+        photos.put({
+          ...current, id: meta.id, name: meta.name || current.name || meta.id,
+          searchName: current.searchName || normalizePhotoName(meta.name || current.name || meta.id),
+          mime: meta.mime || original.type || current.mime || 'image/jpeg',
+          size: original.size, lastModified: Number(meta.lastModified) || Number(current.lastModified) || 0,
+          width: Number(meta.width) || Number(current.width) || 0,
+          height: Number(meta.height) || Number(current.height) || 0,
+          thumbnailMime: meta.thumbnailMime || thumbnail.type || 'image/webp',
+          thumbnailSize: thumbnail.size, favorite, favoriteSort: favorite ? 1 : 0,
+          addedAt: Number(current.addedAt) || Date.now()
+        });
+        transaction.objectStore('originals').put({ id: meta.id, blob: original, mime: original.type || meta.mime || 'image/jpeg', size: original.size });
+        transaction.objectStore('thumbnails').put({ id: meta.id, blob: thumbnail, mime: thumbnail.type || meta.thumbnailMime || 'image/webp', size: thumbnail.size });
+        transaction.objectStore('pending').delete(meta.id);
+      };
+      request.onerror = () => transaction.abort();
+      transaction.oncomplete = () => resolve(true);
+      transaction.onerror = () => reject(transaction.error || new Error('No se pudieron reparar los archivos locales de la fotografía.'));
+      transaction.onabort = () => reject(transaction.error || new Error('Se canceló la reparación de los archivos locales de la fotografía.'));
+    });
+  }
+
   async function syncCloud(onProgress = () => {}) {
     if (!window.AgendaAuth?.account || !window.AgendaAuth.workerFetch) throw new Error('Inicia sesión para conectar la galería con el almacenamiento privado.');
     const account = window.AgendaAuth.account;
@@ -420,6 +451,8 @@
     }
     const localCount = await count(), localIds = new Set();
     let uploaded = 0, downloaded = 0, skipped = 0, failures = 0;
+    const failureDetails = [];
+    const noteFailure = (label, error) => { const message = `${label}: ${error?.message || error || 'error desconocido'}`; failureDetails.push(message); console.warn('Error de sincronización de imágenes:', message); };
     const total = localCount + [...remote.values()].filter(row => !row.deleted_at).length;
     const pages = Math.ceil(localCount / PAGE_SIZE);
     for (let page = 1; page <= pages; page++) {
@@ -427,13 +460,26 @@
       for (const photo of rows) {
         localIds.add(photo.id);
         try {
-          const original = await getBlob('originals', photo.id), thumbnail = await getBlob('thumbnails', photo.id);
-          if (!original || !thumbnail) { skipped++; continue; }
+          let original = await getBlob('originals', photo.id), thumbnail = await getBlob('thumbnails', photo.id);
+          const previous = remote.get(photo.id);
+          if ((!original || !thumbnail) && previous && !previous.deleted_at && previous.payload?.id) {
+            const meta = previous.payload;
+            const [originalResponse, thumbnailResponse] = await Promise.all([
+              window.AgendaAuth.workerFetch(`/v1/photos/${photo.id}/original`),
+              window.AgendaAuth.workerFetch(`/v1/photos/${photo.id}/thumbnail`)
+            ]);
+            const [remoteOriginal, remoteThumbnail] = await Promise.all([originalResponse.blob(), thumbnailResponse.blob()]);
+            if (await hashBlob(remoteOriginal) !== meta.originalSha256 || await hashBlob(remoteThumbnail) !== meta.thumbnailSha256) throw new Error(`La verificación SHA-256 falló al reparar ${photo.name}.`);
+            await restoreCloudAssets(meta, remoteOriginal, remoteThumbnail);
+            downloaded++;
+            original = remoteOriginal; thumbnail = remoteThumbnail;
+          }
+          if (!original || !thumbnail) { skipped++; if (!previous || previous.deleted_at) { failures++; noteFailure(photo.name, new Error('Falta el original o la miniatura local y no existe una copia remota recuperable.')); } else continue; }
           const originalHash = await hashBlob(original), thumbnailHash = await hashBlob(thumbnail);
           if (originalHash !== photo.id.toLowerCase()) throw new Error(`La huella del original no coincide (${photo.name}).`);
           const payload = { id: photo.id, name: photo.name, mime: original.type || photo.mime || 'image/jpeg', size: original.size, lastModified: Number(photo.lastModified) || 0, width: Number(photo.width) || 0, height: Number(photo.height) || 0, favorite: photo.favorite === true, originalSha256: originalHash, thumbnailSha256: thumbnailHash, thumbnailMime: thumbnail.type || photo.thumbnailMime || 'image/webp' };
-          const previous = remote.get(photo.id);
-          if (previous?.deleted_at) { failures++; onProgress({ uploaded, downloaded, skipped, failures, total }); continue; }
+          if (previous?.deleted_at) { failures++; noteFailure(photo.name, new Error('La imagen fue eliminada en otro dispositivo; se conservó la copia local para evitar pérdida de datos.')); onProgress({ uploaded, downloaded, skipped, failures, total }); continue; }
+          if (previous?.payload?.favorite === true && photo.favorite !== true) await setFavorite(photo.id, true);
           const same = previous && !previous.deleted_at && previous.payload?.originalSha256 === originalHash && previous.payload?.thumbnailSha256 === thumbnailHash;
           if (same && JSON.stringify(previous.payload) === JSON.stringify(payload)) { skipped++; onProgress({ uploaded, downloaded, skipped, failures, total }); continue; }
           if (!same) {
@@ -448,7 +494,7 @@
           if (!outcome?.applied) throw new Error(`La ficha remota de ${photo.name} cambió en otro dispositivo; vuelve a sincronizar.`);
           remote.set(photo.id, { record_id: photo.id, version: outcome.current_version, payload, deleted_at: null });
           uploaded++;
-        } catch (error) { failures++; console.warn('No se pudo sincronizar una fotografía:', photo.id, error); }
+        } catch (error) { failures++; noteFailure(photo.name || photo.id, error); }
         onProgress({ uploaded, downloaded, skipped, failures, total });
       }
       await new Promise(resolve => setTimeout(resolve, 0));
@@ -461,7 +507,7 @@
         const outcome = Array.isArray(result) ? result[0] : result;
         if (!outcome?.applied) throw new Error('La eliminación remota cambió en otro dispositivo.');
         remote.set(tombstone.id, { record_id: tombstone.id, version: outcome.current_version, payload: { id: tombstone.id, deletedAt: tombstone.deletedAt }, deleted_at: new Date().toISOString() });
-      } catch (error) { failures++; console.warn('No se pudo sincronizar la eliminación de una fotografía:', tombstone.id, error); }
+      } catch (error) { failures++; noteFailure(`eliminación ${tombstone.id}`, error); }
     }
     const toDownload = [...remote.values()].filter(row => !row.deleted_at && row.payload?.id && !localIds.has(row.record_id));
     for (const item of toDownload) {
@@ -481,11 +527,11 @@
           if (!await verify(item.record_id)) throw new Error(`No se verificó el almacenamiento local de ${meta.name}.`);
           downloaded++;
         } else skipped++;
-      } catch (error) { failures++; console.warn('No se pudo recuperar una fotografía:', item.record_id, error); }
+      } catch (error) { failures++; noteFailure(item.payload?.name || item.record_id, error); }
       onProgress({ uploaded, downloaded, skipped, failures, total });
       if ((downloaded + failures) % 8 === 0) await new Promise(resolve => setTimeout(resolve, 0));
     }
-    return { uploaded, downloaded, skipped, failures, total };
+    return { uploaded, downloaded, skipped, failures, total, failureDetails };
   }
 
   async function backupExport(){const database=await open(),names=['photos','originals','thumbnails','pending','tombstones','meta'],tx=database.transaction(names,'readonly'),result={};await Promise.all(names.map(name=>new Promise((resolve,reject)=>{const store=tx.objectStore(name),req=store.getAll();req.onsuccess=()=>{if(name==='meta'){const keys=store.getAllKeys();keys.onsuccess=()=>{result[name]=(req.result||[]).map((value,index)=>({key:keys.result[index],value}));resolve();};keys.onerror=()=>reject(keys.error);}else{result[name]=req.result||[];resolve();}};req.onerror=()=>reject(req.error);})));return result;}
