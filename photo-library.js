@@ -462,6 +462,7 @@
         try {
           let original = await getBlob('originals', photo.id), thumbnail = await getBlob('thumbnails', photo.id);
           const previous = remote.get(photo.id);
+          if (previous?.deleted_at) { await deletePhoto(photo.id); skipped++; onProgress({ uploaded, downloaded, skipped, failures, total }); continue; }
           if ((!original || !thumbnail) && previous && !previous.deleted_at && previous.payload?.id) {
             const meta = previous.payload;
             const [originalResponse, thumbnailResponse] = await Promise.all([
@@ -478,7 +479,6 @@
           const originalHash = await hashBlob(original), thumbnailHash = await hashBlob(thumbnail);
           if (originalHash !== photo.id.toLowerCase()) throw new Error(`La huella del original no coincide (${photo.name}).`);
           const payload = { id: photo.id, name: photo.name, mime: original.type || photo.mime || 'image/jpeg', size: original.size, lastModified: Number(photo.lastModified) || 0, width: Number(photo.width) || 0, height: Number(photo.height) || 0, favorite: photo.favorite === true, originalSha256: originalHash, thumbnailSha256: thumbnailHash, thumbnailMime: thumbnail.type || photo.thumbnailMime || 'image/webp' };
-          if (previous?.deleted_at) { failures++; noteFailure(photo.name, new Error('La imagen fue eliminada en otro dispositivo; se conservó la copia local para evitar pérdida de datos.')); onProgress({ uploaded, downloaded, skipped, failures, total }); continue; }
           if (previous?.payload?.favorite === true && photo.favorite !== true) await setFavorite(photo.id, true);
           const same = previous && !previous.deleted_at && previous.payload?.originalSha256 === originalHash && previous.payload?.thumbnailSha256 === thumbnailHash;
           if (same && JSON.stringify(previous.payload) === JSON.stringify(payload)) { skipped++; onProgress({ uploaded, downloaded, skipped, failures, total }); continue; }
