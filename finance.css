@@ -196,3 +196,11 @@
 .finance-card-plan-row.is-paid{background:#f0f8f1}
 .finance-card-plan-row.is-paid .finance-card-plan-name strong{text-decoration:line-through;color:#46734e}
 @media(max-width:520px){.finance-card-plan-row{gap:8px;padding:12px 4px}.finance-card-plan-name small{font-size:10px}.finance-card-plan-row>b{font-size:12px}}
+
+/* Accion visible para confirmar pagos domiciliados */
+.finance-card-plan-pay{flex:0 0 auto;border:1px solid #287a48;border-radius:7px;background:#eaf5ed;color:#176637;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap}
+.finance-card-plan-pay:hover{background:#d8eddd}
+.finance-card-plan-pay:focus-visible{outline:3px solid #8bc5a0;outline-offset:2px}
+.finance-card-plan-status{flex:0 0 auto;padding:6px 9px;border-radius:999px;background:#e7f5eb;color:#176637;font-size:11px;font-weight:800}
+.finance-card-plan-row.is-paid .finance-card-plan-name strong{text-decoration:none;color:#46734e}
+@media(max-width:600px){.finance-card-plan-pay{padding:7px 8px;font-size:11px}}
