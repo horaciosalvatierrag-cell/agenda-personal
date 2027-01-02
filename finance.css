@@ -210,3 +210,5 @@
 @media(max-width:520px){.finance-card-month-item{grid-template-columns:70px minmax(0,1fr);gap:7px}.finance-card-month-item>b{grid-column:2}.finance-card-month-totals{gap:7px 12px}}
 
 .finance-fab{position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));z-index:30;width:54px;height:54px;border:0;border-radius:50%;background:#4b2e20;color:#fff;font-size:30px;line-height:1;box-shadow:0 6px 20px #24150f38;cursor:pointer}.finance-edit{border:0;border-radius:6px;background:#f2e8df;color:#4b2e20;min-width:30px;min-height:30px;cursor:pointer}@media(max-width:600px){.finance-fab{right:16px;bottom:calc(16px + env(safe-area-inset-bottom))}}
+
+.finance-demo-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.finance-card-due-alert{border-color:#d99a64;background:#fff5e9;color:#8b431b}
